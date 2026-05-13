@@ -326,6 +326,8 @@ class AdminKitabController extends Controller
 
     public function updateKitab(Request $request, $id_kitab)
     {
+        $wantsJson = $request->ajax() || $request->wantsJson() || $request->expectsJson();
+
         try {
             // Cari kitab berdasarkan ID
             $kitab = Kitab::findOrFail($id_kitab);
@@ -377,13 +379,41 @@ class AdminKitabController extends Controller
                 }
             }
 
+            if ($wantsJson) {
+                return response()->json([
+                    'success' => true,
+                    'message' => $message,
+                    'redirect' => route('admin.kitab.index'),
+                ]);
+            }
+
             return redirect()->route('admin.kitab.index')->with('success', $message);
         } catch (\Illuminate\Validation\ValidationException $e) {
+            if ($wantsJson) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Validasi gagal. Silakan periksa kembali input Anda.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+
             return redirect()->back()
                 ->withInput()
                 ->withErrors($e->errors())
                 ->with('error', 'Validasi gagal. Silakan periksa kembali input Anda.');
         } catch (\Exception $e) {
+            Log::error('Error in updateKitab: ' . $e->getMessage(), [
+                'kitab_id' => $id_kitab,
+                'exception' => $e,
+            ]);
+
+            if ($wantsJson) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal memperbarui kitab: ' . $e->getMessage(),
+                ], 500);
+            }
+
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Gagal memperbarui kitab. Silakan coba lagi.');

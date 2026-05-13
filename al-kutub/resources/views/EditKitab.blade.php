@@ -297,17 +297,36 @@
                 }
             })
             .then(async response => {
-                const data = await response.json();
-                if (!response.ok) throw data;
+                const contentType = response.headers.get('content-type') || '';
+                const rawBody = await response.text();
+                let data = null;
 
+                if (contentType.includes('application/json')) {
+                    try {
+                        data = JSON.parse(rawBody);
+                    } catch (parseError) {
+                        throw { message: 'Respon server tidak valid (JSON gagal diparsing).' };
+                    }
+                } else {
+                    throw {
+                        message: response.ok
+                            ? 'Server tidak mengembalikan respon JSON. Mohon refresh halaman dan coba lagi.'
+                            : `Server error (HTTP ${response.status}). Silakan periksa log server.`
+                    };
+                }
+
+                if (!response.ok) throw data;
+                return data;
+            })
+            .then(data => {
                 Swal.fire({
                     icon: 'success',
                     title: 'Berhasil Diperbarui!',
-                    text: 'Data kitab telah berhasil diperbarui di sistem.',
+                    text: (data && data.message) ? data.message : 'Data kitab telah berhasil diperbarui di sistem.',
                     confirmButtonColor: '#44A194',
                     customClass: { popup: 'rounded-4 border-0' }
                 }).then(() => {
-                    window.location.href = "{{ route('admin.kitab.index') }}";
+                    window.location.href = (data && data.redirect) ? data.redirect : "{{ route('admin.kitab.index') }}";
                 });
             })
             .catch(error => {
@@ -315,8 +334,8 @@
                 text.style.opacity = '1';
                 loader.style.display = 'none';
 
-                let errorMsg = error.message || 'Terjadi kesalahan sistem.';
-                if (error.errors) {
+                let errorMsg = (error && error.message) ? error.message : 'Terjadi kesalahan sistem.';
+                if (error && error.errors) {
                     errorMsg = Object.values(error.errors).flat().join('<br>');
                 }
 
