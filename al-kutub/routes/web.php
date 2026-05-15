@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminKitabController;
 use App\Http\Controllers\Register;
@@ -18,6 +19,7 @@ use App\Http\Controllers\AdminCategoryController;
 use App\Http\Controllers\KitabReaderController;
 use App\Http\Controllers\ReadingInsightsController;
 use App\Http\Controllers\ReadingNoteController;
+use App\Http\Controllers\PasswordResetController;
 
 
 /*
@@ -37,6 +39,14 @@ if (app()->environment('local')) {
     });
 }
 
+// ================= Landing Page =================
+Route::get('/', function () {
+    if (Auth::check()) {
+        return redirect()->route('home');
+    }
+    return view('LandingPage');
+})->name('landing');
+
 
 //AUTH
 
@@ -47,6 +57,12 @@ Route::post('register/action', [Register::class, 'actionregister'])->name('regis
 // ================= Login =================
 Route::get('login', [Login::class, 'login'])->name('login');
 Route::post('login/action', [Login::class, 'actionlogin'])->name('login.action');
+
+// ================= Password Reset =================
+Route::get('password/reset', [PasswordResetController::class, 'showForgotForm'])->name('password.request');
+Route::post('password/email', [PasswordResetController::class, 'sendResetLink'])->name('password.email');
+Route::get('password/reset/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
+Route::post('password/update', [PasswordResetController::class, 'resetPassword'])->name('password.update');
 
     // Logout
 Route::get('/logout', [Login::class, 'actionlogout'])->middleware('auth')->name('logout');

@@ -439,7 +439,7 @@
                 </div>
             </div>
             
-            <a href="#" class="forgot-link" onclick="alert('Fitur lupa password akan segera tersedia!'); return false;">Lupa kata sandi?</a>
+            <a href="{{ route('password.request') }}" class="forgot-link">Lupa kata sandi?</a>
 
             <button type="submit" class="btn-submit" @if(session('countdown')) disabled style="opacity: 0.5; background: #8BAD9A; cursor: not-allowed;" @endif>
                 Masuk
