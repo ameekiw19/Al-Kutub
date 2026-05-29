@@ -59,6 +59,10 @@ class PdfTextExtractor(
     }
 
     private fun normalizeExtractedText(text: String): String {
-        return normalizeNarrationText(text)
+        return text
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+            .replace(Regex("\\n{3,}"), "\n\n")
+            .trim()
     }
 }

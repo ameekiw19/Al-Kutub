@@ -385,6 +385,7 @@ class ApiHistoryController extends Controller
     {
         $grouped = [];
         foreach ($histories as $history) {
+            if (!$history->last_read_at) continue;
             $date = Carbon::parse($history->last_read_at);
             if ($date->isToday()) $label = 'Hari Ini';
             elseif ($date->isYesterday()) $label = 'Kemarin';
@@ -399,31 +400,32 @@ class ApiHistoryController extends Controller
     private function formatHistoryItem($history)
     {
         return [
-            'id_history' => $history->id,
-            'kitab_id' => $history->kitab_id,
-            'last_read_at' => $history->last_read_at,
-            'current_page' => $history->current_page,
-            'total_pages' => $history->total_pages,
-            'last_position' => $history->last_position,
-            'reading_time_minutes' => $history->reading_time_minutes,
-            'time_ago' => $this->getTimeAgo($history->last_read_at),
+            'id_history' => $history->id ?? 0,
+            'kitab_id' => $history->kitab_id ?? 0,
+            'last_read_at' => $history->last_read_at ? $history->last_read_at->toIso8601String() : '',
+            'current_page' => $history->current_page ?? 0,
+            'total_pages' => $history->total_pages ?? 0,
+            'last_position' => $history->last_position ?? '',
+            'reading_time_minutes' => $history->reading_time_minutes ?? 0,
+            'time_ago' => $history->last_read_at ? $this->getTimeAgo($history->last_read_at) : '',
             'kitab' => $history->kitab ? [
-                'idKitab' => $history->kitab->id_kitab, // Gunakan idKitab untuk Android
-                'judul' => $history->kitab->judul,
-                'penulis' => $history->kitab->penulis,
-                'kategori' => $history->kitab->kategori,
-                'bahasa' => $history->kitab->bahasa,
-                'cover' => $history->kitab->cover, // URL cover
-                'filePdf' => $history->kitab->file_pdf, // Gunakan filePdf untuk Android
-                'deskripsi' => $history->kitab->deskripsi,
-                'views' => $history->kitab->views,
-                'downloads' => $history->kitab->downloads,
-            ] : null
+                'id_kitab' => (int) ($history->kitab->id_kitab ?? 0),
+                'judul' => (string) ($history->kitab->judul ?? ''),
+                'penulis' => (string) ($history->kitab->penulis ?? ''),
+                'kategori' => (string) ($history->kitab->kategori ?? ''),
+                'bahasa' => (string) ($history->kitab->bahasa ?? ''),
+                'cover' => ($history->kitab->cover && $history->kitab->cover !== '') ? (string) url('cover/' . $history->kitab->cover) : '',
+                'filePdf' => ($history->kitab->file_pdf && $history->kitab->file_pdf !== '') ? (string) url('pdf/' . $history->kitab->file_pdf) : '',
+                'deskripsi' => (string) ($history->kitab->deskripsi ?? ''),
+                'views' => (int) ($history->kitab->views ?? 0),
+                'downloads' => (int) ($history->kitab->downloads ?? 0),
+            ] : []
         ];
     }
 
     private function getTimeAgo($timestamp)
     {
+        if (!$timestamp) return '';
         return Carbon::parse($timestamp)->locale('id')->diffForHumans();
     }
 }

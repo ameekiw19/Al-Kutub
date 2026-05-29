@@ -46,23 +46,23 @@ class ApiBookmarkController extends Controller
             'total' => $bookmarks->count(),
             'data' => $bookmarks->map(function($bookmark) {
                 return [
-                    'id_bookmark' => $bookmark->id_bookmark,
-                    'user_id' => $bookmark->user_id,
-                    'id_kitab' => $bookmark->id_kitab,
-                    'created_at' => $bookmark->created_at,
-                    'updated_at' => $bookmark->updated_at,
+                    'id_bookmark' => (int) ($bookmark->id_bookmark ?? 0),
+                    'user_id' => (int) ($bookmark->user_id ?? 0),
+                    'id_kitab' => (int) ($bookmark->id_kitab ?? 0),
+                    'created_at' => $bookmark->created_at ? (string) $bookmark->created_at->toIso8601String() : '',
+                    'updated_at' => $bookmark->updated_at ? (string) $bookmark->updated_at->toIso8601String() : '',
                     'kitab' => $bookmark->kitab ? [
-                        'idKitab' => $bookmark->kitab->id_kitab, // Gunakan idKitab untuk Android
-                        'judul' => $bookmark->kitab->judul,
-                        'penulis' => $bookmark->kitab->penulis,
-                        'deskripsi' => $bookmark->kitab->deskripsi,
-                        'kategori' => $bookmark->kitab->kategori,
-                        'bahasa' => $bookmark->kitab->bahasa,
-                        'filePdf' => $bookmark->kitab->file_pdf, // Gunakan filePdf untuk Android
-                        'cover' => $bookmark->kitab->cover,
-                        'views' => $bookmark->kitab->views,
-                        'downloads' => $bookmark->kitab->downloads,
-                    ] : null
+                        'idKitab' => (int) ($bookmark->kitab->id_kitab ?? 0),
+                        'judul' => (string) ($bookmark->kitab->judul ?? ''),
+                        'penulis' => (string) ($bookmark->kitab->penulis ?? ''),
+                        'deskripsi' => (string) ($bookmark->kitab->deskripsi ?? ''),
+                        'kategori' => (string) ($bookmark->kitab->kategori ?? ''),
+                        'bahasa' => (string) ($bookmark->kitab->bahasa ?? ''),
+                        'filePdf' => ($bookmark->kitab->file_pdf && $bookmark->kitab->file_pdf !== '') ? (string) url('pdf/' . $bookmark->kitab->file_pdf) : '',
+                        'cover' => ($bookmark->kitab->cover && $bookmark->kitab->cover !== '') ? (string) url('cover/' . $bookmark->kitab->cover) : '',
+                        'views' => (int) ($bookmark->kitab->views ?? 0),
+                        'downloads' => (int) ($bookmark->kitab->downloads ?? 0),
+                    ] : []
                 ];
             })
         ], 200);
@@ -275,9 +275,14 @@ class ApiBookmarkController extends Controller
             ->get()
             ->map(function($bookmark) {
                 return [
-                    'id_bookmark' => $bookmark->id_bookmark,
-                    'kitab' => $bookmark->kitab,
-                    'created_at' => $bookmark->created_at
+                    'id_bookmark' => (int) ($bookmark->id_bookmark ?? 0),
+                    'kitab' => $bookmark->kitab ? [
+                        'id_kitab' => (int) ($bookmark->kitab->id_kitab ?? 0),
+                        'judul' => (string) ($bookmark->kitab->judul ?? ''),
+                        'penulis' => (string) ($bookmark->kitab->penulis ?? ''),
+                        'cover' => ($bookmark->kitab->cover && $bookmark->kitab->cover !== '') ? (string) url('cover/' . $bookmark->kitab->cover) : '',
+                    ] : [],
+                    'created_at' => $bookmark->created_at ? (string) $bookmark->created_at->toIso8601String() : ''
                 ];
             });
 

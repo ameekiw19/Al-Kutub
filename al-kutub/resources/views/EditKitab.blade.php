@@ -51,7 +51,7 @@
                                     </div>
                                 </div>
                                 <div class="filepond-wrapper">
-                                    <input type="file" name="cover" class="image-preview-filepond" accept="image/*">
+                                    <input type="file" name="cover" class="image-preview-filepond" accept="image/jpeg, image/png, image/jpg">
                                 </div>
                                 <p class="text-muted text-center small mt-2 fst-italic">
                                     Upload gambar baru untuk mengganti.
@@ -60,22 +60,16 @@
 
                             <hr class="border-secondary opacity-10">
 
-                            {{-- PDF Update --}}
+                            {{-- PDF URL --}}
                             <div class="mb-2">
-                                <label class="form-label text-muted small fw-bold">FILE PDF</label>
-                                @if($kitab->file_pdf)
-                                    <div class="d-flex align-items-center bg-white border p-2 rounded mb-3 shadow-sm">
-                                        <div class="bg-danger bg-opacity-10 text-danger p-2 rounded me-2">
-                                            <i class="bi bi-file-earmark-pdf-fill fs-5"></i>
-                                        </div>
-                                        <div class="flex-grow-1 overflow-hidden">
-                                            <span class="d-block text-truncate small fw-bold text-dark" title="{{ $kitab->file_pdf }}">{{ $kitab->file_pdf }}</span>
-                                            <a href="{{ asset('pdf/'.$kitab->file_pdf) }}" target="_blank" class="text-xs text-primary text-decoration-none">Lihat File</a>
-                                        </div>
-                                    </div>
-                                @endif
-                                <input type="file" name="file_pdf" class="pdf-filepond" accept="application/pdf">
-                                <p class="text-muted small text-center mt-2 mb-0">Upload PDF baru untuk mengganti.</p>
+                                <label class="form-label text-muted small fw-bold">LINK FILE PDF (URL)</label>
+                                <div class="input-wrapper position-relative">
+                                    <input type="url" name="file_pdf" class="form-control" value="{{ $kitab->file_pdf }}" placeholder="https://example.com/kitab.pdf" required style="padding-left: 40px;">
+                                    <i class="bi bi-link-45deg position-absolute text-muted fs-5" style="left: 12px; top: 50%; transform: translateY(-50%);"></i>
+                                </div>
+                                <p class="text-muted small mt-2">
+                                    Masukkan link baru untuk mengganti.
+                                </p>
                             </div>
                         </div>
                     </div>
@@ -89,7 +83,7 @@
                             <div class="mb-4">
                                 <label class="form-label fw-bold text-muted small">JUDUL KITAB</label>
                                 <div class="input-wrapper position-relative">
-                                    <input type="text" class="form-control form-control-lg fw-bold" id="judul" name="judul" value="{{ $kitab->judul }}" required style="padding-left: 48px;">
+                                    <input type="text" class="form-control form-control-lg fw-bold" id="judul" name="judul" value="{{ $kitab->judul }}" required minlength="3" maxlength="255" style="padding-left: 48px;">
                                     <i class="bi bi-book position-absolute text-muted fs-5" style="left: 16px; top: 50%; transform: translateY(-50%);"></i>
                                 </div>
                             </div>
@@ -99,7 +93,7 @@
                                 <div class="col-md-7">
                                     <label class="form-label fw-bold text-muted small">PENULIS / PENGARANG</label>
                                     <div class="input-wrapper position-relative">
-                                        <input type="text" class="form-control" id="penulis" name="penulis" value="{{ $kitab->penulis }}" required style="padding-left: 45px;">
+                                        <input type="text" class="form-control" id="penulis" name="penulis" value="{{ $kitab->penulis }}" required minlength="3" maxlength="255" style="padding-left: 45px;">
                                         <i class="bi bi-person position-absolute text-muted" style="left: 16px; top: 50%; transform: translateY(-50%);"></i>
                                     </div>
                                 </div>
@@ -133,7 +127,7 @@
                             {{-- Description --}}
                             <div class="mb-2">
                                 <label class="form-label fw-bold text-muted small">DESKRIPSI / SINOPSIS</label>
-                                <textarea class="form-control" id="deskripsi" name="deskripsi" rows="6" required>{{ $kitab->deskripsi }}</textarea>
+                                <textarea class="form-control" id="deskripsi" name="deskripsi" rows="6" required minlength="10" maxlength="2000">{{ $kitab->deskripsi }}</textarea>
                             </div>
 
                             <div class="mt-4 p-3 border rounded-3 bg-light">
@@ -259,6 +253,55 @@
     document.addEventListener('DOMContentLoaded', function() {
         const transcriptImportUrl = @json(route('admin.kitab.import-transcript', ['id_kitab' => $kitab->id_kitab]));
 
+        // Auto-convert common cloud links to direct links
+        const pdfInput = document.querySelector('input[name="file_pdf"]');
+        if (pdfInput) {
+            pdfInput.addEventListener('blur', function() {
+                let url = this.value.trim();
+                if (!url) return;
+
+                // Google Drive conversion
+                if (url.includes('drive.google.com')) {
+                    const match = url.match(/\/d\/(.+?)\/(view|edit|usp=sharing)/) || url.match(/\/d\/(.+)$/);
+                    if (match && match[1]) {
+                        this.value = `https://drive.google.com/uc?export=download&id=${match[1]}`;
+                        Toastify({
+                            text: "Link Google Drive diubah ke format direct download otomatis.",
+                            duration: 3000,
+                            close: true,
+                            gravity: "top",
+                            position: "right",
+                            backgroundColor: "#4fbe87",
+                        }).showToast();
+                    }
+                }
+                // Dropbox conversion
+                else if (url.includes('dropbox.com')) {
+                    if (url.includes('dl=0')) {
+                        this.value = url.replace('dl=0', 'raw=1');
+                        Toastify({
+                            text: "Link Dropbox diubah ke format direct download otomatis.",
+                            duration: 3000,
+                            close: true,
+                            gravity: "top",
+                            position: "right",
+                            backgroundColor: "#4fbe87",
+                        }).showToast();
+                    } else if (!url.includes('raw=1')) {
+                        this.value = url + (url.includes('?') ? '&raw=1' : '?raw=1');
+                        Toastify({
+                            text: "Link Dropbox diubah ke format direct download otomatis.",
+                            duration: 3000,
+                            close: true,
+                            gravity: "top",
+                            position: "right",
+                            backgroundColor: "#4fbe87",
+                        }).showToast();
+                    }
+                }
+            });
+        }
+
         // Initialize FilePond
         FilePond.registerPlugin(FilePondPluginImagePreview, FilePondPluginFileValidateSize, FilePondPluginFileValidateType);
         
@@ -268,9 +311,6 @@
             stylePanelLayout: 'compact',
         });
 
-        FilePond.create(document.querySelector('.pdf-filepond'), {
-            labelIdle: '<i class="bi bi-file-pdf fs-4 d-block mb-1"></i> Pilih PDF Baru',
-        });
 
         // AJAX Submission
         document.getElementById('kitabForm').addEventListener('submit', function(e) {

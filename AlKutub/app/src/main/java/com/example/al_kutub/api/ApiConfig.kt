@@ -1,5 +1,6 @@
 package com.example.al_kutub.api
 
+import android.content.Context
 import android.net.Uri
 import com.example.al_kutub.BuildConfig
 import com.example.al_kutub.data.remote.NotificationApiService
@@ -35,6 +36,8 @@ object ApiConfig {
         return "${BASE_WEB_URL}$encodedPath"
     }
 
+    fun getImageUrl(path: String?): String = getWebAssetUrl(path)
+
     fun getCoverUrl(path: String?): String {
         if (path.isNullOrBlank()) return ""
         val normalizedPath = path.trim().replace("\\", "/")
@@ -47,6 +50,9 @@ object ApiConfig {
             .removePrefix("./")
             .removePrefix("/")
             .removePrefix("public/")
+
+        // If path only contained prefixes or is invalid, return empty
+        if (cleanPath.isBlank()) return ""
 
         val encodedPath = encodePath(cleanPath)
 
@@ -89,7 +95,7 @@ object ApiConfig {
             .joinToString("/") { segment -> Uri.encode(segment) }
     }
 
-    private fun createClient(): OkHttpClient {
+    private fun createClient(context: Context? = null): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
                 HttpLoggingInterceptor.Level.BODY
@@ -98,8 +104,14 @@ object ApiConfig {
             }
         }
 
-        return OkHttpClient.Builder()
+        val builder = OkHttpClient.Builder()
             .addInterceptor(loggingInterceptor)
+            
+        if (context != null) {
+            builder.addInterceptor(AuthInterceptor(context))
+        }
+
+        return builder
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
@@ -107,31 +119,33 @@ object ApiConfig {
             .build()
     }
 
-    private fun createRetrofit(): Retrofit {
+    private fun createRetrofit(context: Context? = null): Retrofit {
         return Retrofit.Builder()
             .baseUrl(BASE_URL)
             .addConverterFactory(GsonConverterFactory.create())
-            .client(createClient())
+            .client(createClient(context))
             .build()
     }
 
-    fun getApiService(): ApiService {
-        return createRetrofit().create(ApiService::class.java)
+    fun getApiService(context: Context? = null): ApiService {
+        return createRetrofit(context).create(ApiService::class.java)
     }
 
     // Backward-compatible overload for older call sites that still pass SessionManager.
     fun getApiService(
-        @Suppress("UNUSED_PARAMETER") sessionManager: com.example.al_kutub.utils.SessionManager
-    ): ApiService = getApiService()
+        @Suppress("UNUSED_PARAMETER") sessionManager: com.example.al_kutub.utils.SessionManager,
+        context: Context? = null
+    ): ApiService = getApiService(context)
     
-    fun getNotificationApiService(): NotificationApiService {
-        return createRetrofit().create(NotificationApiService::class.java)
+    fun getNotificationApiService(context: Context? = null): NotificationApiService {
+        return createRetrofit(context).create(NotificationApiService::class.java)
     }
 
     // Backward-compatible overload for older call sites that still pass SessionManager.
     fun getNotificationApiService(
-        @Suppress("UNUSED_PARAMETER") sessionManager: com.example.al_kutub.utils.SessionManager
-    ): NotificationApiService = getNotificationApiService()
+        @Suppress("UNUSED_PARAMETER") sessionManager: com.example.al_kutub.utils.SessionManager,
+        context: Context? = null
+    ): NotificationApiService = getNotificationApiService(context)
 
     private fun ensureTrailingSlash(url: String): String {
         return if (url.endsWith("/")) url else "$url/"

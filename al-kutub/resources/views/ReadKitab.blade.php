@@ -146,8 +146,7 @@
         display: none;
     }
 
-    .reader-side,
-    .reader-transcript-card {
+    .reader-side {
         background: var(--card-bg);
         border: 1px solid var(--border-color);
         border-radius: 16px;
@@ -160,8 +159,7 @@
         max-height: 78vh;
     }
 
-    .reader-side-header,
-    .reader-transcript-head {
+    .reader-side-header {
         padding: 12px 14px;
         border-bottom: 1px solid var(--border-color);
         display: flex;
@@ -170,33 +168,14 @@
         gap: 8px;
     }
 
-    .reader-side-title,
-    .reader-transcript-title {
+    .reader-side-title {
         margin: 0;
         color: var(--text-color);
         font-size: 0.95rem;
         font-weight: 700;
     }
 
-    .reader-transcript-subtitle {
-        color: var(--light-text);
-        font-size: 0.84rem;
-        margin-top: 4px;
-        line-height: 1.5;
-    }
-
-    .reader-transcript-badge {
-        border-radius: 999px;
-        border: 1px solid rgba(27, 94, 59, 0.14);
-        background: rgba(27, 94, 59, 0.08);
-        color: var(--primary-color);
-        padding: 6px 10px;
-        font-size: 0.78rem;
-        font-weight: 700;
-    }
-
-    .marker-list,
-    .transcript-list {
+    .marker-list {
         padding: 12px;
         overflow: auto;
         display: flex;
@@ -252,8 +231,7 @@
         cursor: pointer;
     }
 
-    .marker-empty,
-    .transcript-empty {
+    .marker-empty {
         padding: 20px 12px;
         text-align: center;
         color: var(--light-text);
@@ -262,73 +240,6 @@
         border: 1px dashed var(--border-color);
         border-radius: 14px;
         background: rgba(248, 250, 252, 0.8);
-    }
-
-    .transcript-segment {
-        border: 1px solid var(--border-color);
-        border-radius: 14px;
-        padding: 14px;
-        background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(247, 250, 247, 0.96));
-    }
-
-    .transcript-segment-header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 10px;
-        flex-wrap: wrap;
-    }
-
-    .transcript-segment-title {
-        color: var(--text-color);
-        font-size: 0.96rem;
-        font-weight: 800;
-        margin: 0;
-    }
-
-    .transcript-segment-meta {
-        color: var(--light-text);
-        font-size: 0.82rem;
-        margin-top: 2px;
-    }
-
-    .transcript-translation {
-        margin-top: 12px;
-        color: var(--text-color);
-        font-size: 0.96rem;
-        line-height: 1.8;
-    }
-
-    .transcript-translation p,
-    .transcript-arabic p {
-        margin: 0 0 10px;
-    }
-
-    .transcript-translation p:last-child,
-    .transcript-arabic p:last-child {
-        margin-bottom: 0;
-    }
-
-    .transcript-arabic {
-        margin-top: 14px;
-        border-top: 1px dashed rgba(148, 163, 184, 0.3);
-        padding-top: 12px;
-        color: var(--text-color);
-    }
-
-    .transcript-arabic-label {
-        color: var(--light-text);
-        font-size: 0.78rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        margin-bottom: 8px;
-    }
-
-    .transcript-arabic-body {
-        font-size: 1.08rem;
-        line-height: 2;
-        text-align: right;
     }
 
     .hidden {
@@ -410,26 +321,13 @@
             <div class="marker-list" id="markerList"></div>
         </aside>
     </div>
-
-    <section class="reader-transcript-card">
-        <div class="reader-transcript-head">
-            <div>
-                <h2 class="reader-transcript-title" id="readerTranscriptTitle">Teks Terjemahan Halaman 1</h2>
-                <div class="reader-transcript-subtitle" id="readerTranscriptSubtitle">
-                    Setiap bagian menampilkan terjemahan utama dan teks Arab bila tersedia.
-                </div>
-            </div>
-            <div class="reader-transcript-badge" id="readerTranscriptBadge">0 bagian</div>
-        </div>
-        <div class="transcript-list" id="readerTranscriptList"></div>
-    </section>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
     (function () {
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || @json(csrf_token());
-        const pdfUrl = @json(asset('pdf/' . $kitab->file_pdf));
+        const pdfUrl = @json(route('kitab.read.pdf', ['id_kitab' => $kitab->id_kitab]));
         const transcriptPayload = @json($transcriptPayload ?? null);
         const transcriptPageMap = transcriptPayload?.pageMap || {};
         const transcriptPageSegmentMap = transcriptPayload?.pageSegmentMap || {};
@@ -458,8 +356,8 @@
         const readerTranscriptBadge = document.getElementById('readerTranscriptBadge');
         const readerTranscriptList = document.getElementById('readerTranscriptList');
 
-        const OPEN_TIMEOUT_MS = 6000;
-        const PAGE_TIMEOUT_MS = 4000;
+        const OPEN_TIMEOUT_MS = 30000;
+        const PAGE_TIMEOUT_MS = 10000;
 
         let pdfDoc = null;
         let renderTask = null;
@@ -828,7 +726,7 @@
                 ]);
 
                 hideError();
-                await renderTranscriptPanel(targetPage);
+
 
                 if (trackingEnabled) {
                     syncProgress(false);

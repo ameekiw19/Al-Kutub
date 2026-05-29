@@ -44,6 +44,7 @@ class KatalogViewModel @Inject constructor(
     val toastMessage: SharedFlow<String> = _toastMessage.asSharedFlow()
 
     private var categories: List<String> = emptyList()
+    private var categoryLabels: Map<String, String> = emptyMap()
     private var languages: List<String> = LANGUAGE_FILTERS
     private var totalKitabCount: Int = 0
     private var isInitialLoaded: Boolean = false
@@ -65,6 +66,7 @@ class KatalogViewModel @Inject constructor(
             ).onSuccess { response ->
                 val data = response.data
                 categories = data?.kategori.orEmpty()
+                categoryLabels = data?.kategoriLabels.orEmpty()
                 val apiLanguages = data?.bahasa.orEmpty()
                 languages = (LANGUAGE_FILTERS + apiLanguages).distinct()
                 val books = data?.kitab.orEmpty()
@@ -73,6 +75,7 @@ class KatalogViewModel @Inject constructor(
 
                 _uiState.value = KatalogUiState.Success(
                     kategori = categories,
+                    kategoriLabels = categoryLabels,
                     kitab = books,
                     bahasa = apiLanguages.ifEmpty { LANGUAGE_FILTERS.drop(1) }
                 )
@@ -157,6 +160,7 @@ class KatalogViewModel @Inject constructor(
 
                 _uiState.value = KatalogUiState.Success(
                     kategori = categories,
+                    kategoriLabels = categoryLabels,
                     kitab = books,
                     bahasa = languages.filterNot { it.equals("Semua", ignoreCase = true) }
                 )
@@ -195,6 +199,7 @@ sealed class KatalogUiState {
 
     data class Success(
         val kategori: List<String>,
+        val kategoriLabels: Map<String, String> = emptyMap(),
         val kitab: List<Kitab>,
         val bahasa: List<String>
     ) : KatalogUiState()

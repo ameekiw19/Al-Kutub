@@ -91,14 +91,15 @@ class Login extends Controller
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
-                AuditLog::logAuth('login_blocked_unapproved_account', $user->id, [
+                AuditLog::logAuth('login_blocked_unverified_email', $user->id, [
                     'ip_address' => $ipAddress,
                     'user_agent' => $userAgent,
                 ]);
 
                 return redirect()
                     ->route('login')
-                    ->with('error', 'Akun Anda belum diverifikasi admin. Silakan tunggu persetujuan.');
+                    ->with('error', 'Email Anda belum diverifikasi. Silakan periksa kotak masuk email Anda.')
+                    ->with('unverified_email', $user->email);
             }
 
             // Check if user has 2FA enabled

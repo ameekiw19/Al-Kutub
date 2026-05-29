@@ -211,6 +211,66 @@ class ApiFcmController extends Controller
     }
 
     /**
+     * Integration status (auth required) — cek APP_URL, Firebase project, token user.
+     * GET /api/v1/fcm/status
+     */
+    public function integrationStatus(Request $request)
+    {
+        try {
+            $user = Auth::user();
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Tidak diizinkan',
+                ], 401);
+            }
+
+            $authFile = config('integration.firebase_auth_file');
+            $expectedProjectId = config('integration.firebase_project_id');
+            $authExists = is_string($authFile) && file_exists($authFile);
+
+            $serverProjectId = null;
+            if ($authExists) {
+                $authData = json_decode(file_get_contents($authFile), true);
+                $serverProjectId = $authData['project_id'] ?? null;
+            }
+
+            $projectMatch = $serverProjectId && $expectedProjectId
+                && $serverProjectId === $expectedProjectId;
+
+            $fcmReady = $authExists && $projectMatch && $this->fcmService->canSendNotifications();
+
+            $userTokens = FcmToken::getUserTokens($user->id);
+            $activeCount = FcmToken::where('is_active', true)->count();
+
+            return response()->json([
+                'success' => true,
+                'message' => $fcmReady ? 'FCM siap' : 'FCM belum siap — periksa firebase-auth.json',
+                'data' => [
+                    'app_url' => config('app.url'),
+                    'firebase_project_id' => $serverProjectId ?? $expectedProjectId,
+                    'expected_firebase_project_id' => $expectedProjectId,
+                    'firebase_auth_file_exists' => $authExists,
+                    'firebase_project_match' => (bool) $projectMatch,
+                    'fcm_ready' => $fcmReady,
+                    'active_token_count' => $activeCount,
+                    'user_has_active_token' => !empty($userTokens),
+                ],
+            ]);
+        } catch (\Exception $e) {
+            Log::error('FCM integration status failed', [
+                'error' => $e->getMessage(),
+                'user_id' => Auth::id(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memeriksa status FCM',
+            ], 500);
+        }
+    }
+
+    /**
      * Get user's FCM tokens
      * GET /api/fcm/tokens
      */
@@ -230,10 +290,10 @@ class ApiFcmController extends Controller
                              ->get()
                              ->map(function ($token) {
                                  return [
-                                     'id' => $token->id,
-                                     'device_type' => $token->device_type,
-                                     'app_version' => $token->app_version,
-                                     'created_at' => $token->created_at,
+                                     'id' => $token->id ?? 0,
+                                     'device_type' => $token->device_type ?? 'android',
+                                     'app_version' => $token->app_version ?? '',
+                                     'created_at' => $token->created_at ? $token->created_at->toIso8601String() : '',
                                      // Don't return the actual token for security
                                  ];
                              });

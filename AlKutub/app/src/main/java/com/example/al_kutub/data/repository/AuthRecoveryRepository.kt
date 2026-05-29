@@ -15,7 +15,8 @@ class AuthRecoveryRepository @Inject constructor(
         return try {
             val response = apiService.forgotPassword(email.trim())
             if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!.message)
+                val message = response.body()?.message ?: "Permintaan reset password berhasil."
+                Result.success(message)
             } else {
                 Result.failure(Exception("Permintaan reset password gagal."))
             }
@@ -32,7 +33,8 @@ class AuthRecoveryRepository @Inject constructor(
         return try {
             val response = apiService.resendEmailVerification(verificationToken)
             if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!.message)
+                val message = response.body()?.message ?: "Verifikasi email berhasil dikirim ulang."
+                Result.success(message)
             } else {
                 Result.failure(Exception("Gagal mengirim ulang verifikasi email."))
             }
@@ -49,8 +51,8 @@ class AuthRecoveryRepository @Inject constructor(
         return try {
             val response = apiService.checkEmailVerificationStatus(verificationToken)
             if (response.isSuccessful && response.body() != null) {
-                val body = response.body()!!
-                val data = body.data ?: VerificationStatusData(verified = false)
+                val body = response.body()
+                val data = body?.data ?: VerificationStatusData(verified = false)
                 Result.success(data)
             } else {
                 Result.failure(Exception("Status verifikasi tidak dapat diperiksa."))

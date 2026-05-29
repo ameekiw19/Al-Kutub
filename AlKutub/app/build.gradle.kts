@@ -1,3 +1,5 @@
+import java.util.regex.Pattern
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,8 +8,62 @@ plugins {
     alias(libs.plugins.firebase.crashlytics)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
-
 }
+
+fun normalizeAppUrl(raw: String?): String? =
+    raw?.trim()?.removeSuffix("/")?.takeIf { it.isNotEmpty() }
+
+val laravelAppUrl = normalizeAppUrl(project.findProperty("alkutub.laravel.app.url") as String?)
+val expectedFirebaseProjectId =
+    (project.findProperty("alkutub.firebase.project.id") as String?)?.trim().orEmpty()
+
+val googleServicesFile = file("google-services.json")
+val firebaseProjectIdFromJson = if (googleServicesFile.exists()) {
+    val json = googleServicesFile.readText()
+    Pattern.compile("\"project_id\"\\s*:\\s*\"([^\"]+)\"")
+        .matcher(json)
+        .let { matcher ->
+            if (matcher.find()) matcher.group(1) else ""
+        }
+} else {
+    ""
+}
+
+if (expectedFirebaseProjectId.isNotEmpty() &&
+    firebaseProjectIdFromJson.isNotEmpty() &&
+    expectedFirebaseProjectId != firebaseProjectIdFromJson
+) {
+    logger.warn(
+        "Firebase project mismatch: gradle alkutub.firebase.project.id=$expectedFirebaseProjectId " +
+            "vs google-services.json=$firebaseProjectIdFromJson"
+    )
+}
+
+val resolvedFirebaseProjectId = firebaseProjectIdFromJson.ifEmpty { expectedFirebaseProjectId }
+
+fun apiUrlsFor(baseUrl: String): Triple<String, String, String> {
+    val root = baseUrl.removeSuffix("/")
+    return Triple(
+        "$root/api/v1/",
+        "$root/",
+        "$root/storage/"
+    )
+}
+
+val debugBaseUrl = laravelAppUrl ?: "http://10.0.2.2:8000"
+val releaseBaseUrl = laravelAppUrl ?: "https://your-domain.com"
+
+if (laravelAppUrl == null) {
+    logger.lifecycle(
+        "alkutub.laravel.app.url kosong — debug memakai 10.0.2.2. " +
+            "Sinkronkan: cd ../al-kutub && ./scripts/sync-mobile-from-laravel.sh"
+    )
+} else {
+    logger.lifecycle("Laravel APP_URL untuk Android: $laravelAppUrl")
+}
+
+val (debugApi, debugWeb, debugImage) = apiUrlsFor(debugBaseUrl)
+val (releaseApi, releaseWeb, releaseImage) = apiUrlsFor(releaseBaseUrl)
 
 android {
     namespace = "com.example.al_kutub"
@@ -15,21 +71,23 @@ android {
 
     defaultConfig {
         applicationId = "com.example.al_kutub"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$resolvedFirebaseProjectId\"")
     }
 
     buildTypes {
         getByName("debug") {
             isMinifyEnabled = false
             isShrinkResources = false
-            buildConfigField("String", "BASE_API_URL", "\"http://10.0.2.2:8000/api/v1/\"")
-            buildConfigField("String", "BASE_WEB_URL", "\"http://10.0.2.2:8000/\"")
-            buildConfigField("String", "BASE_IMAGE_URL", "\"http://10.0.2.2:8000/storage/\"")
+            buildConfigField("String", "BASE_API_URL", "\"$debugApi\"")
+            buildConfigField("String", "BASE_WEB_URL", "\"$debugWeb\"")
+            buildConfigField("String", "BASE_IMAGE_URL", "\"$debugImage\"")
+            buildConfigField("String", "LARAVEL_APP_URL", "\"$debugBaseUrl\"")
         }
         release {
             isMinifyEnabled = false
@@ -37,9 +95,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            buildConfigField("String", "BASE_API_URL", "\"https://your-domain.com/api/v1/\"")
-            buildConfigField("String", "BASE_WEB_URL", "\"https://your-domain.com/\"")
-            buildConfigField("String", "BASE_IMAGE_URL", "\"https://your-domain.com/storage/\"")
+            buildConfigField("String", "BASE_API_URL", "\"$releaseApi\"")
+            buildConfigField("String", "BASE_WEB_URL", "\"$releaseWeb\"")
+            buildConfigField("String", "BASE_IMAGE_URL", "\"$releaseImage\"")
+            buildConfigField("String", "LARAVEL_APP_URL", "\"$releaseBaseUrl\"")
         }
     }
     compileOptions {
@@ -58,11 +117,7 @@ android {
     repositories {
         google()
         mavenCentral()
-        // maven {
-        //    url = uri("https://company/com/maven2")
-        // }
         mavenLocal()
-
     }
 }
 
@@ -112,7 +167,8 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
-
-    // DataStore for preferences like Theme
+    implementation("com.airbnb.android:lottie-compose:6.0.0")
     implementation("androidx.datastore:datastore-preferences:1.0.0")
+    implementation(libs.androidx.core.splashscreen)
+    implementation("com.google.android.gms:play-services-auth:21.2.0")
 }

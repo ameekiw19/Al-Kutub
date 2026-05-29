@@ -46,7 +46,13 @@ class Settings2FAViewModel @Inject constructor(
 
                 val response = twoFactorRepository.get2FAStatus(token)
                 if (response.isSuccessful && response.body()?.success == true) {
-                    val statusData = response.body()!!.data
+                    val statusData = response.body()?.data ?: run {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            errorMessage = "Data status 2FA tidak tersedia"
+                        )
+                        return@launch
+                    }
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         status = if (statusData.enabled) TwoFAStatus.ENABLED else TwoFAStatus.DISABLED,

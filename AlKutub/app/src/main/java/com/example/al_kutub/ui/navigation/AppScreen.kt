@@ -45,4 +45,12 @@ sealed class AppScreen(val route: String) {
     object EditProfile : AppScreen("edit_profile_screen")
     object Leaderboard : AppScreen("leaderboard_screen")
     object Achievements : AppScreen("achievements_screen")
+    object DiscussionList : AppScreen("discussion_list_screen")
+    object DiscussionDetail : AppScreen("discussion_detail_screen")
+    object CreateDiscussion : AppScreen("create_discussion_screen")
+    object ReadingGoals : AppScreen("reading_goals_screen")
+    object ReadingStatistics : AppScreen("reading_statistics_screen")
+    object Splash : AppScreen("splash_screen")
+    object Articles : AppScreen("articles_screen")
+    object ArticleDetail : AppScreen("article_detail_screen")
 }

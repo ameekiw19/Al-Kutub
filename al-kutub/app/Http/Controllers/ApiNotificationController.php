@@ -19,13 +19,13 @@ class ApiNotificationController extends Controller
                 ->get()
                 ->map(function ($notif) {
                     return [
-                        'id' => $notif->id,
-                        'title' => $notif->title,
-                        'message' => $notif->message,
-                        'type' => $notif->type,
-                        'action_url' => $notif->action_url,
-                        'date' => $notif->created_at->diffForHumans(), // Format waktu: "2 hours ago"
-                        'timestamp' => $notif->created_at
+                        'id' => (int) ($notif->id ?? 0),
+                        'title' => (string) ($notif->title ?? ''),
+                        'message' => (string) ($notif->message ?? ''),
+                        'type' => (string) ($notif->type ?? ''),
+                        'action_url' => (string) ($notif->action_url ?? ''),
+                        'date' => $notif->created_at ? (string) $notif->created_at->diffForHumans() : '',
+                        'timestamp' => $notif->created_at ? (string) $notif->created_at->toIso8601String() : ''
                     ];
                 });
 
@@ -52,18 +52,18 @@ class ApiNotificationController extends Controller
         $notification = AppNotification::latest()->first();
 
         if (!$notification) {
-            return response()->json(['success' => true, 'data' => null]);
+            return response()->json(['success' => true, 'data' => []]);
         }
 
         return response()->json([
             'success' => true,
             'data' => [
-                'id' => $notification->id,
-                'title' => $notification->title,
-                'message' => $notification->message,
-                'type' => $notification->type,
-                'action_url' => $notification->action_url,
-                'timestamp' => $notification->created_at->toIso8601String() 
+                'id' => (int) ($notification->id ?? 0),
+                'title' => (string) ($notification->title ?? ''),
+                'message' => (string) ($notification->message ?? ''),
+                'type' => (string) ($notification->type ?? ''),
+                'action_url' => (string) ($notification->action_url ?? ''),
+                'timestamp' => $notification->created_at ? (string) $notification->created_at->toIso8601String() : ''
             ]
         ]);
     }

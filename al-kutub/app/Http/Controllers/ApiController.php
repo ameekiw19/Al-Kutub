@@ -17,20 +17,41 @@ class ApiController extends Controller
         $perPage = min((int) $request->get('per_page', 20), 50);
         $paginated = Kitab::latest()->paginate($perPage);
 
-        $data = $paginated->map(function($item) use ($baseUrl) {
+        // Cari kitab unggulan dinamis berdasarkan data penyelesaian membaca komunitas (98%-100%)
+        $featuredId = \App\Models\History::select('kitab_id')
+            ->where('total_pages', '>', 0)
+            ->whereRaw('(current_page * 100.0 / total_pages) >= 98')
+            ->groupBy('kitab_id')
+            ->orderByRaw('COUNT(DISTINCT user_id) DESC')
+            ->value('kitab_id');
+
+        if (!$featuredId) {
+            $featuredId = Kitab::published()->orderByDesc('views')->value('id_kitab');
+            if (!$featuredId) {
+                $featuredId = Kitab::orderByDesc('views')->value('id_kitab');
+            }
+        }
+
+        $maxViews = (int) Kitab::max('views') ?: 0;
+
+        $data = $paginated->map(function($item) use ($baseUrl, $featuredId, $maxViews) {
+            $views = (int) ($item->views ?? 0);
+            if ($item->id_kitab == $featuredId) {
+                $views = $maxViews + 1;
+            }
             return [
-                'idKitab' => $item->id_kitab,
-                'judul' => $item->judul,
-                'penulis' => $item->penulis,
-                'cover' => $baseUrl . 'cover/' . $item->cover,
-                'kategori' => $item->kategori,
-                'deskripsi' => $item->deskripsi,
-                'bahasa' => $item->bahasa,
-                'filePdf' => $baseUrl . 'pdf/' . $item->file_pdf,
-                'views' => $item->views,
-                'downloads' => $item->downloads,
-                'averageRating' => $item->averageRating(),
-                'ratingsCount' => $item->ratingsCount(),
+                'idKitab' => (int) ($item->id_kitab ?? 0),
+                'judul' => (string) ($item->judul ?? ''),
+                'penulis' => (string) ($item->penulis ?? ''),
+                'cover' => ($item->cover && $item->cover !== '') ? (string) url('cover/' . $item->cover) : '',
+                'kategori' => (string) ($item->kategori ?? ''),
+                'deskripsi' => (string) ($item->deskripsi ?? ''),
+                'bahasa' => (string) ($item->bahasa ?? ''),
+                'filePdf' => ($item->file_pdf && $item->file_pdf !== '') ? (string) url('pdf/' . $item->file_pdf) : '',
+                'views' => $views,
+                'downloads' => (int) ($item->downloads ?? 0),
+                'averageRating' => (float) ($item->averageRating() ?? 0),
+                'ratingsCount' => (int) ($item->ratingsCount() ?? 0),
             ];
         });
 
@@ -64,18 +85,18 @@ class ApiController extends Controller
             'success' => true,
             'message' => 'Detail kitab ditemukan',
             'data' => [
-                'idKitab' => $item->id_kitab,
-                'judul' => $item->judul,
-                'penulis' => $item->penulis,
-                'cover' => $baseUrl . 'cover/' . $item->cover,
-                'kategori' => $item->kategori,
-                'deskripsi' => $item->deskripsi,
-                'bahasa' => $item->bahasa,
-                'filePdf' => $baseUrl . 'pdf/' . $item->file_pdf,
-                'views' => $item->views,
-                'downloads' => $item->downloads,
-                'averageRating' => $item->averageRating(),
-                'ratingsCount' => $item->ratingsCount(),
+                'idKitab' => (int) ($item->id_kitab ?? 0),
+                'judul' => (string) ($item->judul ?? ''),
+                'penulis' => (string) ($item->penulis ?? ''),
+                'cover' => ($item->cover && $item->cover !== '') ? (string) url('cover/' . $item->cover) : '',
+                'kategori' => (string) ($item->kategori ?? ''),
+                'deskripsi' => (string) ($item->deskripsi ?? ''),
+                'bahasa' => (string) ($item->bahasa ?? ''),
+                'filePdf' => ($item->file_pdf && $item->file_pdf !== '') ? (string) url('pdf/' . $item->file_pdf) : '',
+                'views' => (int) ($item->views ?? 0),
+                'downloads' => (int) ($item->downloads ?? 0),
+                'averageRating' => (float) ($item->averageRating() ?? 0),
+                'ratingsCount' => (int) ($item->ratingsCount() ?? 0),
             ]
         ]);
     }
@@ -111,6 +132,19 @@ class ApiController extends Controller
                 'success' => false,
                 'message' => 'Kitab tidak ditemukan'
             ], 404);
+        }
+
+        if (filter_var($kitab->file_pdf, FILTER_VALIDATE_URL)) {
+            // Increment download count
+            $kitab->increment('downloads');
+
+            $user = auth('sanctum')->user();
+            \App\Models\DownloadLog::create([
+                'kitab_id' => $id_kitab,
+                'user_id' => $user ? $user->id : null,
+            ]);
+
+            return redirect()->away($kitab->file_pdf);
         }
 
         $path = public_path('pdf/' . $kitab->file_pdf);
@@ -154,12 +188,12 @@ class ApiController extends Controller
             ->get()
             ->map(function($item) use ($baseUrl) {
                 return [
-                    'idKitab' => $item->id_kitab,
-                    'judul' => $item->judul,
-                    'penulis' => $item->penulis,
-                    'cover' => $baseUrl . 'cover/' . $item->cover,
-                    'kategori' => $item->kategori,
-                    'pembaca' => (int) $item->views
+                    'idKitab' => (int) ($item->id_kitab ?? 0),
+                    'judul' => (string) ($item->judul ?? ''),
+                    'penulis' => (string) ($item->penulis ?? ''),
+                    'cover' => ($item->cover && $item->cover !== '') ? (string) url('cover/' . $item->cover) : '',
+                    'kategori' => (string) ($item->kategori ?? ''),
+                    'pembaca' => (int) ($item->views ?? 0)
                 ];
             });
 
@@ -188,12 +222,12 @@ class ApiController extends Controller
             ->get()
             ->map(function($comment) {
                 return [
-                    'id' => $comment->id,
-                    'username' => $comment->user->username,
-                    'avatar' => strtoupper(substr($comment->user->username, 0, 1)),
-                    'text' => $comment->isi_comment,
-                    'date' => $comment->created_at->diffForHumans(),
-                    'created_at' => $comment->created_at->toIso8601String(),
+                    'id' => (int) ($comment->id ?? 0),
+                    'username' => (string) ($comment->user->username ?? 'Unknown'),
+                    'profile_picture' => ($comment->user && $comment->user->profile_picture && $comment->user->profile_picture !== '') ? (string) url('profile_pictures/' . $comment->user->profile_picture) : '',
+                    'text' => (string) ($comment->isi_comment ?? ''),
+                    'date' => $comment->created_at ? (string) $comment->created_at->diffForHumans() : '',
+                    'created_at' => $comment->created_at ? (string) $comment->created_at->toIso8601String() : '',
                     'is_owner' => auth()->check() && auth()->id() === $comment->user_id
                 ];
             });
@@ -243,16 +277,17 @@ class ApiController extends Controller
         // Load relasi user
         $comment->load('user');
 
+        // Generate avatar with profile picture URL or initial
         return response()->json([
             'success' => true,
             'message' => 'Komentar berhasil ditambahkan',
             'data' => [
-                'id' => $comment->id,
-                'username' => $comment->user->username,
-                'avatar' => strtoupper(substr($comment->user->username, 0, 1)),
-                'text' => $comment->isi_comment,
-                'date' => $comment->created_at->diffForHumans(),
-                'created_at' => $comment->created_at->toIso8601String(),
+                'id' => (int) ($comment->id ?? 0),
+                'username' => (string) ($comment->user->username ?? 'Unknown'),
+                'profile_picture' => ($comment->user && $comment->user->profile_picture && $comment->user->profile_picture !== '') ? (string) url('profile_pictures/' . $comment->user->profile_picture) : '',
+                'text' => (string) ($comment->isi_comment ?? ''),
+                'date' => $comment->created_at ? (string) $comment->created_at->diffForHumans() : '',
+                'created_at' => $comment->created_at ? (string) $comment->created_at->toIso8601String() : '',
                 'is_owner' => true
             ]
         ], 201);
@@ -405,24 +440,45 @@ class ApiController extends Controller
 
         $total = (clone $kitabQuery)->count();
 
+        // Cari kitab unggulan dinamis berdasarkan data penyelesaian membaca komunitas (98%-100%)
+        $featuredId = \App\Models\History::select('kitab_id')
+            ->where('total_pages', '>', 0)
+            ->whereRaw('(current_page * 100.0 / total_pages) >= 98')
+            ->groupBy('kitab_id')
+            ->orderByRaw('COUNT(DISTINCT user_id) DESC')
+            ->value('kitab_id');
+
+        if (!$featuredId) {
+            $featuredId = Kitab::published()->orderByDesc('views')->value('id_kitab');
+            if (!$featuredId) {
+                $featuredId = Kitab::orderByDesc('views')->value('id_kitab');
+            }
+        }
+
+        $maxViews = (int) Kitab::max('views') ?: 0;
+
         $results = $kitabQuery
             ->skip($offset)
             ->take($limit)
             ->get()
-            ->map(function ($item) use ($baseUrl) {
+            ->map(function ($item) use ($baseUrl, $featuredId, $maxViews) {
+                $views = (int) ($item->views ?? 0);
+                if ($item->id_kitab == $featuredId) {
+                    $views = $maxViews + 1;
+                }
                 return [
-                    'idKitab' => $item->id_kitab,
-                    'judul' => $item->judul,
-                    'penulis' => $item->penulis,
-                    'cover' => $baseUrl . 'cover/' . $item->cover,
-                    'kategori' => $item->kategori,
-                    'deskripsi' => $item->deskripsi,
-                    'bahasa' => $item->bahasa,
-                    'filePdf' => $baseUrl . 'pdf/' . $item->file_pdf,
-                    'views' => (int) $item->views,
-                    'downloads' => (int) $item->downloads,
-                    'averageRating' => $item->averageRating(),
-                    'ratingsCount' => $item->ratingsCount(),
+                    'idKitab' => (int) ($item->id_kitab ?? 0),
+                    'judul' => (string) ($item->judul ?? ''),
+                    'penulis' => (string) ($item->penulis ?? ''),
+                    'cover' => ($item->cover && $item->cover !== '') ? (string) url('cover/' . $item->cover) : '',
+                    'kategori' => (string) ($item->kategori ?? ''),
+                    'deskripsi' => (string) ($item->deskripsi ?? ''),
+                    'bahasa' => (string) ($item->bahasa ?? ''),
+                    'filePdf' => ($item->file_pdf && $item->file_pdf !== '') ? (string) url('pdf/' . $item->file_pdf) : '',
+                    'views' => $views,
+                    'downloads' => (int) ($item->downloads ?? 0),
+                    'averageRating' => (float) ($item->averageRating() ?? 0),
+                    'ratingsCount' => (int) ($item->ratingsCount() ?? 0),
                 ];
             })
             ->values();
@@ -677,11 +733,11 @@ class ApiController extends Controller
                 'idKitab' => $item->id_kitab,
                 'judul' => $item->judul,
                 'penulis' => $item->penulis,
-                'cover' => $baseUrl . 'cover/' . $item->cover,
+                'cover' => $item->cover_url,
                 'kategori' => $item->kategori,
                 'deskripsi' => $item->deskripsi,
                 'bahasa' => $item->bahasa,
-                'filePdf' => $baseUrl . 'pdf/' . $item->file_pdf,
+                'filePdf' => $item->pdf_url,
                 'views' => (int) $item->views,
                 'downloads' => (int) $item->downloads,
                 'averageRating' => $item->averageRating(),
@@ -693,6 +749,130 @@ class ApiController extends Controller
             'success' => true,
             'message' => 'Rekomendasi kitab untuk Anda',
             'data' => $formattedData,
+        ], 200);
+    }
+
+    /**
+     * 💬 GET semua komentar untuk artikel tertentu (API)
+     */
+    public function getArticleComments($id)
+    {
+        $article = \App\Models\Article::find($id);
+
+        if (!$article) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Artikel tidak ditemukan'
+             ], 404);
+        }
+
+        $comments = \App\Models\ArticleComment::where('article_id', $id)
+            ->with('user')
+            ->orderBy('created_at', 'desc')
+            ->get()
+            ->map(function($comment) {
+                return [
+                    'id' => (int) ($comment->id ?? 0),
+                    'username' => (string) ($comment->user->username ?? 'Unknown'),
+                    'profile_picture' => ($comment->user && $comment->user->profile_picture && $comment->user->profile_picture !== '') ? (string) url('profile_pictures/' . $comment->user->profile_picture) : '',
+                    'text' => (string) ($comment->content ?? ''),
+                    'date' => $comment->created_at ? (string) $comment->created_at->diffForHumans() : '',
+                    'created_at' => $comment->created_at ? (string) $comment->created_at->toIso8601String() : '',
+                    'is_owner' => auth('sanctum')->check() && auth('sanctum')->id() === $comment->user_id
+                ];
+            });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Daftar komentar artikel',
+            'data' => $comments
+        ], 200);
+    }
+
+    /**
+     * 💬 POST komentar artikel baru (API)
+     */
+    public function storeArticleComment(Request $request, $id)
+    {
+        $user = auth('sanctum')->user();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated'
+            ], 401);
+        }
+
+        $article = \App\Models\Article::find($id);
+        if (!$article) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Artikel tidak ditemukan'
+            ], 404);
+        }
+
+        $request->validate([
+            'isi_komentar' => 'required|string|max:1000',
+        ]);
+
+        $comment = \App\Models\ArticleComment::create([
+            'article_id' => $id,
+            'user_id' => $user->id,
+            'content' => $request->isi_komentar,
+        ]);
+
+        $comment->load('user');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Komentar artikel berhasil ditambahkan',
+            'data' => [
+                'id' => (int) ($comment->id ?? 0),
+                'username' => (string) ($comment->user->username ?? 'Unknown'),
+                'profile_picture' => ($comment->user && $comment->user->profile_picture && $comment->user->profile_picture !== '') ? (string) url('profile_pictures/' . $comment->user->profile_picture) : '',
+                'text' => (string) ($comment->content ?? ''),
+                'date' => $comment->created_at ? (string) $comment->created_at->diffForHumans() : '',
+                'created_at' => $comment->created_at ? (string) $comment->created_at->toIso8601String() : '',
+                'is_owner' => true
+            ]
+        ], 201);
+    }
+
+    /**
+     * 🗑️ DELETE komentar artikel (API)
+     */
+    public function destroyArticleComment($id)
+    {
+        $user = auth('sanctum')->user();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda harus login terlebih dahulu'
+            ], 401);
+        }
+
+        $comment = \App\Models\ArticleComment::find($id);
+
+        if (!$comment) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Komentar tidak ditemukan'
+            ], 404);
+        }
+
+        if ($comment->user_id !== $user->id && strtolower((string) $user->role) !== 'admin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Anda tidak memiliki akses untuk menghapus komentar ini'
+            ], 403);
+        }
+
+        $comment->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Komentar berhasil dihapus'
         ], 200);
     }
 }

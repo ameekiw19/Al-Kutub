@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stan Expo — Al-Kutub | Literasi Digital Islami</title>
+  <meta name="description" content="Stan pameran proyek Al-Kutub — Platform baca buku digital Islam berbasis manhaj salaf. Website & Aplikasi Android." />
+  <link rel="stylesheet" href="assets/expo-styles.css" />
+</head>
+<body>
+
+  <!-- ═══ Animated Background ═══ -->
+  <div class="expo-bg"></div>
+  <div class="particle"></div>
+  <div class="particle"></div>
+  <div class="particle"></div>
+  <div class="particle"></div>
+  <div class="particle"></div>
+  <div class="particle"></div>
+
+  <div class="expo-container">
+
+    <!-- ════════════════════════════════════════════════
+         HERO / HEADER
+         ════════════════════════════════════════════════ -->
+    <header class="expo-hero reveal" id="hero">
+      <img src="assets/logo.png" alt="Logo Al-Kutub" class="hero-logo" />
+      <h1 class="hero-title">
+        AL-KUTUB
+        <span class="arabic-inline">الكتب</span>
+      </h1>
+      <span class="hero-badge">Literasi Digital Islami</span>
+      <p class="hero-tagline">
+        Platform baca buku digital Islam berbasis manhaj salaf yang menyediakan akses gratis
+        ke literatur Islam terpercaya dalam bahasa Arab dan terjemahan Indonesia.
+      </p>
+      <div class="hero-developer">
+        <strong>Amir Syahid Al Zagi</strong> · 3 Ulya Salafiyyah / 12 SMA · Pemrograman
+      </div>
+    </header>
+
+
+    <!-- ════════════════════════════════════════════════
+         POSTER 1 — JUDUL & TEMA
+         ════════════════════════════════════════════════ -->
+    <section class="poster-panel reveal" id="poster-1">
+      <div class="poster-title-bar">
+        <div class="poster-icon">📋</div>
+        <div class="poster-title-text">
+          <span class="poster-label">Poster 1 · Identitas Projek</span>
+          <h2>Judul Projek & Tema</h2>
+        </div>
+      </div>
+
+      <div class="two-col-layout">
+        <div>
+          <div class="theme-box">
+            <strong>Tema Projek:</strong>
+            <p style="margin-top:0.5rem; font-size:0.92rem; line-height:1.6; opacity:0.9">
+              Dakwah Digital & Literasi Keislaman Berbasis Manhaj Salaf — menyebarkan ilmu agama
+              Islam secara luas melalui platform digital yang menyajikan literatur keislaman
+              dari karya ulama salaf.
+            </p>
+          </div>
+
+          <h3 style="font-size:1.05rem; font-weight:700; color:var(--green-800); margin:1.25rem 0 0.75rem">
+            Sasaran Pengguna
+          </h3>
+          <div class="problem-grid" style="grid-template-columns:1fr 1fr">
+            <div class="problem-card">
+              <div class="problem-icon" style="background:linear-gradient(135deg,var(--green-50),#d4f0e5)">🎓</div>
+              <div>
+                <h4>Pelajar & Santri</h4>
+                <p>Siswa madrasah, pesantren, dan mahasiswa</p>
+              </div>
+            </div>
+            <div class="problem-card">
+              <div class="problem-icon" style="background:linear-gradient(135deg,var(--green-50),#d4f0e5)">📖</div>
+              <div>
+                <h4>Guru & Ustadz</h4>
+                <p>Pengajar agama dan pendidik</p>
+              </div>
+            </div>
+            <div class="problem-card">
+              <div class="problem-icon" style="background:linear-gradient(135deg,var(--green-50),#d4f0e5)">👥</div>
+              <div>
+                <h4>Masyarakat Umum</h4>
+                <p>Ingin belajar dari sumber terpercaya</p>
+              </div>
+            </div>
+            <div class="problem-card">
+              <div class="problem-icon" style="background:linear-gradient(135deg,var(--green-50),#d4f0e5)">⚙️</div>
+              <div>
+                <h4>Admin & Pengelola</h4>
+                <p>Manajemen konten & platform</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 style="font-size:1.05rem; font-weight:700; color:var(--green-800); margin-bottom:0.75rem">
+            Platform & Teknologi
+          </h3>
+          <div class="tech-stack" style="justify-content:flex-start">
+            <span class="tech-chip"><span class="tech-dot"></span> Laravel 8 (PHP)</span>
+            <span class="tech-chip"><span class="tech-dot" style="background:var(--gold-500)"></span> Jetpack Compose</span>
+            <span class="tech-chip"><span class="tech-dot" style="background:#e44d26"></span> MySQL</span>
+            <span class="tech-chip"><span class="tech-dot" style="background:#4285f4"></span> REST API</span>
+            <span class="tech-chip"><span class="tech-dot" style="background:#ffa611"></span> Firebase FCM</span>
+            <span class="tech-chip"><span class="tech-dot" style="background:#7952b3"></span> Kotlin Native</span>
+            <span class="tech-chip"><span class="tech-dot" style="background:#06b6d4"></span> Tailwind CSS</span>
+            <span class="tech-chip"><span class="tech-dot" style="background:#ef4444"></span> PDF Viewer</span>
+          </div>
+
+          <h3 style="font-size:1.05rem; font-weight:700; color:var(--green-800); margin:1.5rem 0 0.75rem">
+            Fokus Konten
+          </h3>
+          <div class="problem-grid" style="grid-template-columns:1fr 1fr">
+            <div class="problem-card">
+              <div class="problem-icon" style="background:linear-gradient(135deg,var(--gold-100),#fae8c2)">🕌</div>
+              <div>
+                <h4>Kategori</h4>
+                <p>Aqidah, Tauhid, Fiqih, Hadis, Tafsir, Bahasa Arab</p>
+              </div>
+            </div>
+            <div class="problem-card">
+              <div class="problem-icon" style="background:linear-gradient(135deg,var(--gold-100),#fae8c2)">🌐</div>
+              <div>
+                <h4>Bahasa</h4>
+                <p>Arab asli & terjemahan Indonesia</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="poster-footer">
+        <span>Al-Kutub · Amir Syahid Al Zagi · Expo Projek 2026</span>
+        <span>Poster 1 / 4</span>
+      </div>
+    </section>
+
+
+    <!-- ════════════════════════════════════════════════
+         POSTER 2 — LATAR BELAKANG & TUJUAN
+         ════════════════════════════════════════════════ -->
+    <section class="poster-panel reveal" id="poster-2">
+      <div class="poster-title-bar">
+        <div class="poster-icon">📊</div>
+        <div class="poster-title-text">
+          <span class="poster-label">Poster 2 · Landasan Projek</span>
+          <h2>Latar Belakang & Tujuan</h2>
+        </div>
+      </div>
+
+      <h3 style="font-size:1.05rem; font-weight:700; color:var(--green-800); margin-bottom:0.75rem">
+        ⚠️ Permasalahan yang Dihadapi
+      </h3>
+
+      <div class="problem-grid">
+        <div class="problem-card">
+          <div class="problem-icon">📵</div>
+          <div>
+            <h4>Akses Sulit</h4>
+            <p>Sulit mengakses kitab Islam terpercaya secara terpusat, cepat, dan mudah</p>
+          </div>
+        </div>
+        <div class="problem-card">
+          <div class="problem-icon">🈵</div>
+          <div>
+            <h4>Kendala Bahasa</h4>
+            <p>Bahasa Arab menjadi penghalang mempelajari literatur keislaman klasik</p>
+          </div>
+        </div>
+        <div class="problem-card">
+          <div class="problem-icon">💰</div>
+          <div>
+            <h4>Mahalnya Buku Cetak</h4>
+            <p>Harga buku cetak tinggi dan ketersediaan terbatas di berbagai daerah</p>
+          </div>
+        </div>
+        <div class="problem-card">
+          <div class="problem-icon">🚫</div>
+          <div>
+            <h4>Hoaks & Informasi Palsu</h4>
+            <p>Maraknya informasi palsu tentang Islam di internet tanpa rujukan valid</p>
+          </div>
+        </div>
+        <div class="problem-card">
+          <div class="problem-icon">📉</div>
+          <div>
+            <h4>Minat Baca Rendah</h4>
+            <p>Rendahnya minat baca generasi muda terhadap literatur keagamaan</p>
+          </div>
+        </div>
+        <div class="problem-card">
+          <div class="problem-icon">🔗</div>
+          <div>
+            <h4>Tidak Ada Diskusi</h4>
+            <p>Minimnya ruang diskusi interaktif antara pembaca, penulis, dan ustadz</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="objective-box">
+        <h3>🎯 Tujuan Projek</h3>
+        <p>
+          Memudahkan masyarakat mengakses literatur Islam terpercaya <strong>kapan saja</strong> dan
+          <strong>di mana saja</strong> melalui platform digital modern. Al-Kutub menyediakan
+          akses <strong>gratis</strong> ke kitab-kitab bermanhaj salaf dalam bahasa Arab dan terjemahan Indonesia —
+          sekaligus menjadi wadah dakwah digital dan kolaborasi keilmuan melalui fitur Halaqah Diskusi.
+        </p>
+      </div>
+
+      <!-- Mockup Gallery -->
+      <div class="mockup-gallery">
+        <div class="mockup-item">
+          <img src="assets/dashboard-mockup.png" alt="Dashboard Admin Al-Kutub" loading="lazy" />
+          <div class="mockup-label">🖥️ Dashboard Admin — Analitik & Manajemen</div>
+        </div>
+        <div class="mockup-item">
+          <img src="assets/mobile-mockup.png" alt="Aplikasi Android Al-Kutub" loading="lazy" />
+          <div class="mockup-label">📱 Aplikasi Android — Jetpack Compose</div>
+        </div>
+      </div>
+
+      <div class="poster-footer">
+        <span>Al-Kutub · Amir Syahid Al Zagi · Expo Projek 2026</span>
+        <span>Poster 2 / 4</span>
+      </div>
+    </section>
+
+
+    <!-- ════════════════════════════════════════════════
+         POSTER 3 — FITUR INTI
+         ════════════════════════════════════════════════ -->
+    <section class="poster-panel reveal" id="poster-3">
+      <div class="poster-title-bar">
+        <div class="poster-icon">⚡</div>
+        <div class="poster-title-text">
+          <span class="poster-label">Poster 3 · Fitur Utama</span>
+          <h2>Fitur-Fitur Inti</h2>
+        </div>
+      </div>
+
+      <div class="feature-grid">
+        <div class="feature-card">
+          <span class="feature-emoji">📚</span>
+          <h4>Kategori Kitab</h4>
+          <p>7 kategori: Aqidah, Tauhid, Fiqih, Hadis, Tafsir, Bahasa Arab, Qowaid</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">📖</span>
+          <h4>Pembaca Digital</h4>
+          <p>PDF viewer full-screen dengan dark mode & lanjut baca terakhir</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">🔖</span>
+          <h4>Bookmark & Catatan</h4>
+          <p>Tandai halaman favorit, catatan pribadi, & riwayat baca otomatis</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">🔍</span>
+          <h4>Pencarian Cerdas</h4>
+          <p>Cari berdasarkan judul, penulis, tema — dengan saran real-time</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">🌐</span>
+          <h4>Web & Android</h4>
+          <p>Akses lintas platform — website Laravel & aplikasi Android native</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">💬</span>
+          <h4>Halaqah Diskusi</h4>
+          <p>Forum diskusi real-time per kitab untuk interaksi pembaca & penulis</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">🔔</span>
+          <h4>Push Notification</h4>
+          <p>Notifikasi kitab baru, broadcast admin via Firebase Cloud Messaging</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">📊</span>
+          <h4>Dashboard Analitik</h4>
+          <p>Grafik interaktif, statistik pengguna, ekspor CSV, audit log</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">🔐</span>
+          <h4>Keamanan Berlapis</h4>
+          <p>2FA, Sanctum API, rate limiting, RBAC, CSRF, audit logging</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">⭐</span>
+          <h4>Rating & Ulasan</h4>
+          <p>Rating bintang 5, komentar real-time auto-refresh per kitab</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">📥</span>
+          <h4>Download Offline</h4>
+          <p>Unduh PDF untuk dibaca tanpa koneksi internet di Android</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-emoji">✍️</span>
+          <h4>Artikel & Mutiara</h4>
+          <p>Artikel keislaman, mutiara hikmah, dan konten edukasi singkat</p>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-number">20+</div>
+          <div class="stat-label">Tabel Database</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">37</div>
+          <div class="stat-label">Migrasi DB</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">2</div>
+          <div class="stat-label">Platform</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-number">94%</div>
+          <div class="stat-label">Completion</div>
+        </div>
+      </div>
+
+      <div class="poster-footer">
+        <span>Al-Kutub · Amir Syahid Al Zagi · Expo Projek 2026</span>
+        <span>Poster 3 / 4</span>
+      </div>
+    </section>
+
+
+    <!-- ════════════════════════════════════════════════
+         POSTER 4 — FITUR MENDATANG
+         ════════════════════════════════════════════════ -->
+    <section class="poster-panel reveal" id="poster-4">
+      <div class="poster-title-bar">
+        <div class="poster-icon">🚀</div>
+        <div class="poster-title-text">
+          <span class="poster-label">Poster 4 · Roadmap Pengembangan</span>
+          <h2>Fitur-Fitur Mendatang</h2>
+        </div>
+      </div>
+
+      <div class="two-col-layout">
+        <div>
+          <h3 style="font-size:1rem; font-weight:700; color:var(--gold-600); margin-bottom:0.75rem">
+            🔥 Prioritas Tinggi — Segera
+          </h3>
+          <div class="roadmap-list">
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-high">Segera</span>
+              <div class="roadmap-content">
+                <h4>Pencarian Isi PDF</h4>
+                <p>Full-text search di dalam konten PDF kitab untuk pencarian lebih mendalam</p>
+              </div>
+            </div>
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-high">Segera</span>
+              <div class="roadmap-content">
+                <h4>Bahasa Ganda (Bilingual)</h4>
+                <p>Toggle terjemahan Arab–Indonesia langsung di dalam pembaca kitab</p>
+              </div>
+            </div>
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-high">Segera</span>
+              <div class="roadmap-content">
+                <h4>Flipbook & ePub</h4>
+                <p>Format baca selain PDF — navigasi per bab/subbab yang lebih nyaman</p>
+              </div>
+            </div>
+          </div>
+
+          <h3 style="font-size:1rem; font-weight:700; color:var(--green-600); margin:1.5rem 0 0.75rem">
+            ⭐ Prioritas Sedang — 1–2 Bulan
+          </h3>
+          <div class="roadmap-list">
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-mid">Rencana</span>
+              <div class="roadmap-content">
+                <h4>Rekomendasi AI</h4>
+                <p>Rekomendasi bacaan dipersonalisasi berdasarkan riwayat dan minat pengguna</p>
+              </div>
+            </div>
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-mid">Rencana</span>
+              <div class="roadmap-content">
+                <h4>Anotasi & Highlight PDF</h4>
+                <p>Soroti dan beri catatan langsung di dalam teks kitab saat membaca</p>
+              </div>
+            </div>
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-mid">Rencana</span>
+              <div class="roadmap-content">
+                <h4>Gamifikasi Bacaan</h4>
+                <p>Target baca harian, streak, achievement badge untuk motivasi membaca</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 style="font-size:1rem; font-weight:700; color:var(--muted); margin-bottom:0.75rem">
+            🌟 Visi Jangka Panjang — 3–6 Bulan
+          </h3>
+          <div class="roadmap-list">
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-low">Visi</span>
+              <div class="roadmap-content">
+                <h4>Aksesibilitas (TTS)</h4>
+                <p>Teks ke suara (Text-to-Speech), screen reader, ukuran font adaptif</p>
+              </div>
+            </div>
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-low">Visi</span>
+              <div class="roadmap-content">
+                <h4>Watermark PDF</h4>
+                <p>Watermark pada unduhan offline untuk perlindungan konten</p>
+              </div>
+            </div>
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-low">Visi</span>
+              <div class="roadmap-content">
+                <h4>Publikasi Play Store</h4>
+                <p>Rilis resmi di Google Play Store dan login via akun Google</p>
+              </div>
+            </div>
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-low">Visi</span>
+              <div class="roadmap-content">
+                <h4>Sistem Crowdfunding</h4>
+                <p>Fitur donasi untuk mendukung penulis dan keberlangsungan platform</p>
+              </div>
+            </div>
+            <div class="roadmap-entry">
+              <span class="roadmap-priority priority-low">Visi</span>
+              <div class="roadmap-content">
+                <h4>Aplikasi iOS & CI/CD</h4>
+                <p>Ekspansi ke iOS, pipeline deployment otomatis, CDN integration</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tech Vision -->
+          <div class="theme-box" style="margin-top:1.5rem; font-size:0.88rem">
+            <strong>Visi Al-Kutub:</strong>
+            <p style="margin-top:0.4rem; opacity:0.9; line-height:1.55">
+              Menjadi <strong>jembatan penghubung</strong> antara literatur Islam klasik dengan kemudahan
+              teknologi masa kini — platform perpustakaan digital yang terpercaya, gratis, dan
+              bermanfaat bagi umat.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="poster-footer">
+        <span>Al-Kutub · Amir Syahid Al Zagi · Expo Projek 2026</span>
+        <span>Poster 4 / 4</span>
+      </div>
+    </section>
+
+
+    <!-- ═══ Footer ═══ -->
+    <footer class="expo-footer">
+      <p><strong>Al-Kutub</strong> — Platform Perpustakaan Digital Islam</p>
+      <p style="margin-top:0.25rem">
+        Amir Syahid Al Zagi · 3 Ulya Salafiyyah / 12 SMA · Jurusan Pemrograman · 2026
+      </p>
+      <p style="margin-top:0.75rem; font-size:0.7rem; opacity:0.5">
+        Ctrl+P untuk mencetak poster · Semua hak cipta dilindungi
+      </p>
+    </footer>
+
+  </div>
+
+  <!-- ═══ Scroll Reveal Script ═══ -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+          }
+        });
+      }, {
+        threshold: 0.08,
+        rootMargin: '0px 0px -40px 0px'
+      });
+
+      document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+    });
+  </script>
+
+</body>
+</html>

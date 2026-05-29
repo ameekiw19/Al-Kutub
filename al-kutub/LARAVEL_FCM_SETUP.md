@@ -7,20 +7,15 @@
 php artisan migrate
 ```
 
-### 2. Add FCM Server Key to .env
-Add this line to your `.env` file:
-```
-FCM_SERVER_KEY=your_firebase_server_key_here
-```
+### 2. Add Firebase Service Account (FCM HTTP v1)
+1. Go to [Firebase Console](https://console.firebase.google.com/) → Project Settings → Service accounts
+2. Generate a new private key (JSON)
+3. Save the file as `storage/app/firebase-auth.json` (do not commit to git)
+4. See `.env.fcm.example` for optional `FCM_AUTH_FILE` override
 
-### 3. Get Firebase Server Key
-1. Go to [Firebase Console](https://console.firebase.google.com/)
-2. Select your project
-3. Go to Project Settings → Cloud Messaging
-4. Copy the **Server Key**
-5. Add it to your `.env` file
+Legacy `FCM_SERVER_KEY` in `.env` is **not** required.
 
-### 4. Clear Cache
+### 3. Clear Cache
 ```bash
 php artisan config:clear
 php artisan cache:clear
@@ -120,8 +115,8 @@ SELECT * FROM app_notifications WHERE type = 'new_kitab' ORDER BY created_at DES
 
 ### Common Issues
 
-#### "FCM_SERVER_KEY not found"
-- Add `FCM_SERVER_KEY` to `.env` file
+#### "Could not generate access token" / FCM auth failed
+- Ensure `storage/app/firebase-auth.json` exists and is valid
 - Run `php artisan config:clear`
 
 #### "User not logged in, skipping token sync"

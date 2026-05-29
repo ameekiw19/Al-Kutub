@@ -12,15 +12,32 @@ class FcmService
 
     public function __construct()
     {
-        $this->auth_file = storage_path('app/firebase-auth.json');
-        
-        // Load project_id from file if exists
+        $this->auth_file = config('integration.firebase_auth_file', storage_path('app/firebase-auth.json'));
+
         if (file_exists($this->auth_file)) {
             $authData = json_decode(file_get_contents($this->auth_file), true);
             $this->project_id = $authData['project_id'] ?? null;
         }
 
-        $this->fcmUrl = "https://fcm.googleapis.com/v1/projects/{$this->project_id}/messages:send";
+        $this->fcmUrl = $this->project_id
+            ? "https://fcm.googleapis.com/v1/projects/{$this->project_id}/messages:send"
+            : null;
+    }
+
+    /**
+     * Whether FCM HTTP v1 can obtain an access token (service account present & valid).
+     */
+    public function canSendNotifications(): bool
+    {
+        return !empty($this->getAccessToken()) && !empty($this->project_id);
+    }
+
+    /**
+     * Expected Firebase project id from service account file.
+     */
+    public function getConfiguredProjectId(): ?string
+    {
+        return $this->project_id;
     }
 
     /**
@@ -192,8 +209,8 @@ class FcmService
         try {
             $accessToken = $this->getAccessToken();
             
-            if (!$accessToken) {
-                return ['success' => false, 'error' => 'Could not generate access token'];
+            if (!$accessToken || !$this->fcmUrl) {
+                return ['success' => false, 'error' => 'FCM not configured or could not generate access token'];
             }
 
             $response = Http::withHeaders([
@@ -229,24 +246,39 @@ class FcmService
     }
 
     /**
-     * Subscribe device to topic (Still uses Legacy IID endpoint, but works with V1)
+     * Subscribe device to topic via IID batchAdd (OAuth2 / service account).
+     * Does not require legacy FCM_SERVER_KEY in .env.
      */
     public function subscribeToTopic($deviceToken, $topic)
     {
-        // For subscription we still need the old server key or we can try using the new access token
-        // But the IID endpoint specifically prefers the Server Key. 
-        // We'll keep it as-is if the user keeps the key in .env
-        $serverKey = config('services.fcm.server_key');
-        $url = "https://iid.googleapis.com/iid/v1/{$deviceToken}/rel/topics/{$topic}";
+        $accessToken = $this->getAccessToken();
+        if (!$accessToken) {
+            Log::warning('FCM topic subscribe skipped: no access token');
+            return false;
+        }
 
         try {
             $response = Http::withHeaders([
-                'Authorization' => 'key=' . $serverKey,
-                'Content-Type' => 'application/json'
-            ])->post($url);
+                'Authorization' => 'Bearer ' . $accessToken,
+                'Content-Type' => 'application/json',
+                'access_token_auth' => 'true',
+            ])->post('https://iid.googleapis.com/iid/v1:batchAdd', [
+                'to' => '/topics/' . $topic,
+                'registration_tokens' => [$deviceToken],
+            ]);
 
-            return $response->successful();
+            if ($response->successful()) {
+                return true;
+            }
+
+            Log::warning('FCM topic subscribe failed', [
+                'topic' => $topic,
+                'status' => $response->status(),
+                'body' => $response->json(),
+            ]);
+            return false;
         } catch (\Exception $e) {
+            Log::error('FCM topic subscribe exception: ' . $e->getMessage());
             return false;
         }
     }

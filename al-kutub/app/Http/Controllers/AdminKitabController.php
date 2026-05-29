@@ -88,45 +88,63 @@ class AdminKitabController extends Controller
             Log::info('Basic validation passed', ['validated_data' => $validated]);
 
             // Validasi file wajib
-            if (!$request->hasFile('file_pdf') || !$request->hasFile('cover')) {
+            if (!$request->filled('file_pdf') || !$request->hasFile('cover')) {
                 if ($request->ajax()) {
                     return response()->json([
                         'success' => false,
-                        'message' => 'File PDF dan Cover wajib diupload.',
+                        'message' => 'Link PDF dan Cover wajib diisi.',
                         'errors' => [
-                            'file_pdf' => $request->hasFile('file_pdf') ? [] : ['File PDF wajib diupload.'],
-                            'cover' => $request->hasFile('cover') ? [] : ['Cover wajib diupload.']
+                            'file_pdf' => $request->filled('file_pdf') ? [] : ['Link PDF wajib diisi.'],
+                            'cover' => $request->hasFile('cover') ? [] : ['Cover wajib diisi.']
                         ]
                     ], 422);
                 }
                 return redirect()->back()
                     ->withInput()
-                    ->with('error', 'File PDF dan Cover wajib diupload.');
+                    ->with('error', 'Link PDF dan Cover wajib diisi.');
             }
 
             // Buat folder jika belum ada
-            $pdfPath = public_path('pdf');
             $coverPath = public_path('cover');
 
-            if (!file_exists($pdfPath)) {
-                mkdir($pdfPath, 0755, true);
-                Log::info('Created PDF directory', ['path' => $pdfPath]);
-            }
             if (!file_exists($coverPath)) {
                 mkdir($coverPath, 0755, true);
                 Log::info('Created cover directory', ['path' => $coverPath]);
             }
 
-            // Simpan file PDF
-            $pdf = $request->file('file_pdf');
-            $pdfName = time() . '_' . str_replace(' ', '_', $pdf->getClientOriginalName());
-            $pdf->move($pdfPath, $pdfName);
-            Log::info('PDF file saved', ['filename' => $pdfName, 'path' => $pdfPath]);
-
             // Simpan file Cover
             $cover = $request->file('cover');
-            $coverName = time() . '_' . str_replace(' ', '_', $cover->getClientOriginalName());
-            $cover->move($coverPath, $coverName);
+            $originalName = pathinfo($cover->getClientOriginalName(), PATHINFO_FILENAME);
+            $extension = strtolower($cover->getClientOriginalExtension());
+            
+            // Coba konversi ke WebP jika GD tersedia
+            if (function_exists('imagecreatefromjpeg') && function_exists('imagewebp')) {
+                $coverName = time() . '_' . str_replace(' ', '_', $originalName) . '.webp';
+                $image = null;
+                
+                if ($extension == 'png' && function_exists('imagecreatefrompng')) {
+                    $image = @imagecreatefrompng($cover->getRealPath());
+                    if ($image) @imagepalettetotruecolor($image);
+                } elseif (in_array($extension, ['jpg', 'jpeg'])) {
+                    $image = @imagecreatefromjpeg($cover->getRealPath());
+                } elseif ($extension == 'webp') {
+                    $cover->move($coverPath, $coverName);
+                    $image = 'already_webp';
+                }
+                
+                if ($image && $image !== 'already_webp') {
+                    @imagewebp($image, $coverPath . '/' . $coverName, 80);
+                    @imagedestroy($image);
+                } elseif (!$image) {
+                    $coverName = time() . '_' . str_replace(' ', '_', $cover->getClientOriginalName());
+                    $cover->move($coverPath, $coverName);
+                }
+            } else {
+                // GD tidak tersedia, simpan file apa adanya
+                $coverName = time() . '_' . str_replace(' ', '_', $cover->getClientOriginalName());
+                $cover->move($coverPath, $coverName);
+                Log::info('GD extension not available, saving cover as-is');
+            }
             Log::info('Cover file saved', ['filename' => $coverName, 'path' => $coverPath]);
 
             // Simpan ke database langsung
@@ -135,19 +153,23 @@ class AdminKitabController extends Controller
                 'penulis' => $validated['penulis'],
                 'deskripsi' => $validated['deskripsi'],
                 'kategori' => $validated['kategori'],
-                'bahasa' => $validated['bahasa'],
-                'file_pdf' => $pdfName,
+                'bahasa' => ucfirst($validated['bahasa']), // Capitalize for Enum (Arab/Indonesia)
+                'file_pdf' => $request->file_pdf,
                 'cover' => $coverName,
                 'views' => 0,
                 'downloads' => 0,
                 'viewed_by' => json_encode([]),
+                'publication_status' => 'published',
+                'published_at' => now(),
             ];
 
             Log::info('Creating kitab with data', ['kitab_data' => $kitabData]);
             $kitab = Kitab::create($kitabData);
             Log::info('Kitab created successfully', ['kitab_id' => $kitab->id_kitab]);
 
-            $transcriptNotice = null;
+            $transcriptNotice = "Kitab berhasil disimpan. Anda dapat meng-generate transcript nanti melalui menu Edit.";
+            /* 
+            // Dinonaktifkan sementara karena menyebabkan loading lama/timeout saat download PDF besar
             try {
                 $importResult = $this->transcriptImportService->import($kitab, true);
                 $transcriptNotice = "Transcript awal dibuat ({$importResult['page_segments']} halaman, {$importResult['chapter_segments']} bab).";
@@ -158,13 +180,14 @@ class AdminKitabController extends Controller
                 ]);
                 $transcriptNotice = 'Kitab tersimpan, tetapi transcript otomatis belum berhasil dibuat.';
             }
+            */
 
             // Buat notifikasi di database
             $notificationData = [
                 'title' => 'Kitab Baru Tersedia!',
                 'message' => "Kitab '{$validated['judul']}' oleh {$validated['penulis']} telah ditambahkan. Yuk baca sekarang!",
                 'type' => 'new_kitab',
-                'action_url' => "/kitab/{$kitab->id_kitab}",
+                'action_url' => "/kitab/view/{$kitab->id_kitab}",
                 'data' => json_encode([
                     'kitab_id' => $kitab->id_kitab,
                     'judul' => $kitab->judul,
@@ -337,24 +360,52 @@ class AdminKitabController extends Controller
                 'kategori' => 'required|string|max:255',
                 'bahasa' => 'required|string|max:100',
                 'deskripsi' => 'required|string',
-                'cover' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
-                'file_pdf' => 'nullable|mimes:pdf|max:20480', // 20MB
+                'cover' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:10240',
+                'file_pdf' => 'nullable|string|max:2000',
             ]);
 
             // Update file PDF jika ada
-            if ($request->hasFile('file_pdf')) {
-                $pdf = $request->file('file_pdf');
-                $pdfName = time() . '_' . str_replace(' ', '_', $pdf->getClientOriginalName());
-                $pdf->move(public_path('pdf'), $pdfName);
-                $validated['file_pdf'] = $pdfName;
+            if ($request->filled('file_pdf')) {
+                $validated['file_pdf'] = $request->file_pdf;
             }
 
             // Update file cover jika ada
             if ($request->hasFile('cover')) {
                 $cover = $request->file('cover');
-                $coverName = time() . '_' . str_replace(' ', '_', $cover->getClientOriginalName());
-                $cover->move(public_path('cover'), $coverName);
+                $coverPath = public_path('cover');
+                $originalName = pathinfo($cover->getClientOriginalName(), PATHINFO_FILENAME);
+                $extension = strtolower($cover->getClientOriginalExtension());
+                
+                if (function_exists('imagecreatefromjpeg') && function_exists('imagewebp')) {
+                    $coverName = time() . '_' . str_replace(' ', '_', $originalName) . '.webp';
+                    $image = null;
+                    
+                    if ($extension == 'png' && function_exists('imagecreatefrompng')) {
+                        $image = @imagecreatefrompng($cover->getRealPath());
+                        if ($image) @imagepalettetotruecolor($image);
+                    } elseif (in_array($extension, ['jpg', 'jpeg'])) {
+                        $image = @imagecreatefromjpeg($cover->getRealPath());
+                    } elseif ($extension == 'webp') {
+                        $cover->move($coverPath, $coverName);
+                        $image = 'already_webp';
+                    }
+                    
+                    if ($image && $image !== 'already_webp') {
+                        @imagewebp($image, $coverPath . '/' . $coverName, 80);
+                        @imagedestroy($image);
+                    } elseif (!$image) {
+                        $coverName = time() . '_' . str_replace(' ', '_', $cover->getClientOriginalName());
+                        $cover->move($coverPath, $coverName);
+                    }
+                } else {
+                    $coverName = time() . '_' . str_replace(' ', '_', $cover->getClientOriginalName());
+                    $cover->move($coverPath, $coverName);
+                }
                 $validated['cover'] = $coverName;
+            }
+
+            if (isset($validated['bahasa'])) {
+                $validated['bahasa'] = ucfirst($validated['bahasa']);
             }
 
             // Update data kitab
@@ -364,6 +415,7 @@ class AdminKitabController extends Controller
                 || !$kitab->transcriptSegments()->where('is_active', true)->exists();
 
             $message = 'Kitab berhasil diperbarui!';
+            /*
             if ($shouldImportTranscript) {
                 try {
                     $importResult = $this->transcriptImportService->import($kitab->fresh(), true);
@@ -376,14 +428,38 @@ class AdminKitabController extends Controller
                     $message .= ' Data kitab tersimpan, tetapi transcript otomatis belum berhasil dibuat.';
                 }
             }
+            */
+
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => $message,
+                    'kitab' => $kitab->fresh()
+                ]);
+            }
 
             return redirect()->route('admin.kitab.index')->with('success', $message);
         } catch (\Illuminate\Validation\ValidationException $e) {
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Validasi gagal',
+                    'errors' => $e->errors()
+                ], 422);
+            }
+
             return redirect()->back()
                 ->withInput()
                 ->withErrors($e->errors())
                 ->with('error', 'Validasi gagal. Silakan periksa kembali input Anda.');
         } catch (\Exception $e) {
+            if ($request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal memperbarui kitab: ' . $e->getMessage()
+                ], 500);
+            }
+
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Gagal memperbarui kitab. Silakan coba lagi.');

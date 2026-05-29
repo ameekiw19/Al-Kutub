@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,7 +47,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.al_kutub.model.SearchFilter
 import com.example.al_kutub.model.SearchResult
@@ -55,6 +59,15 @@ import com.example.al_kutub.model.SortOrder
 import com.example.al_kutub.model.UiKitab
 import com.example.al_kutub.ui.components.EnhancedSearchBarComponent
 import com.example.al_kutub.ui.viewmodel.AdvancedSearchViewModel
+import com.example.al_kutub.api.ApiConfig
+
+private val SearchBackground = Color(0xFFFAFAF5)
+private val SearchGreen = Color(0xFF1B5E3B)
+private val SearchGold = Color(0xFFC8A951)
+private val SearchPrimary = Color(0xFF1A2E1A)
+private val SearchSecondary = Color(0xFF6B5E4E)
+private val SearchMuted = Color(0xFF8B8070)
+private val SearchBorder = Color(0xFFE8E3D5)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,17 +106,29 @@ fun SearchScreen(
             (uiState.currentFilter.query.isBlank() && !uiState.currentFilter.hasNonQueryFilters())
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        containerColor = SearchBackground,
         topBar = {
             TopAppBar(
-                title = { Text("Cari Kitab") },
+                title = { 
+                    Text(
+                        "Cari Kitab",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SearchPrimary
+                    ) 
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali"
+                            contentDescription = "Kembali",
+                            tint = SearchPrimary
                         )
                     }
-                }
+                },
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = SearchBackground
+                )
             )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
@@ -259,7 +284,8 @@ private fun SearchContent(
                     Text(
                         text = "${uiState.results.size} dari ${uiState.total} hasil",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = SearchMuted,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
 
@@ -279,10 +305,14 @@ private fun SearchContent(
                             contentAlignment = Alignment.Center
                         ) {
                             if (uiState.isLoadingMore) {
-                                CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                CircularProgressIndicator(modifier = Modifier.size(28.dp), color = SearchGreen)
                             } else {
-                                Button(onClick = onLoadMore) {
-                                    Text("Muat Lagi")
+                                Button(
+                                    onClick = onLoadMore,
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = SearchGreen),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("Muat Lagi", color = Color.White)
                                 }
                             }
                         }
@@ -325,18 +355,31 @@ private fun FilterSummaryRow(
             Text(
                 text = "Filter Aktif",
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Bold,
+                color = SearchPrimary
             )
             TextButton(onClick = onClearFilters) {
-                Text("Reset Filter")
+                Text("Reset Filter", color = SearchGreen, fontWeight = FontWeight.SemiBold)
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             chips.forEach { label ->
                 AssistChip(
                     onClick = {},
-                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
+                        labelColor = SearchGreen,
+                        containerColor = SearchGreen.copy(alpha = 0.08f)
+                    ),
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = 1.dp,
+                        color = SearchGreen.copy(alpha = 0.2f)
+                    ),
+                    shape = RoundedCornerShape(10.dp)
                 )
             }
         }
@@ -352,47 +395,70 @@ private fun SearchResultCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        tonalElevation = 2.dp
+        shape = RoundedCornerShape(20.dp),
+        color = Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, SearchBorder),
+        shadowElevation = 0.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(12.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             AsyncImage(
-                model = result.cover,
+                model = ApiConfig.getCoverUrl(result.cover),
                 contentDescription = result.judul,
-                modifier = Modifier.size(72.dp),
+                modifier = Modifier
+                    .size(width = 76.dp, height = 108.dp)
+                    .clip(RoundedCornerShape(12.dp)),
                 contentScale = ContentScale.Crop
             )
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = result.judul,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        color = SearchPrimary,
+                        fontSize = 15.sp,
+                        lineHeight = 20.sp
+                    ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = result.penulis,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp)
+                    style = MaterialTheme.typography.bodySmall,
+                    color = SearchMuted,
+                    modifier = Modifier.padding(top = 2.dp)
                 )
-                Text(
-                    text = "${result.kategori} • ${result.bahasa.ifBlank { "Bahasa belum tersedia" }}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+                
+                Spacer(modifier = Modifier.height(8.dp))
+                
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = SearchGreen.copy(alpha = 0.08f)
+                ) {
+                    Text(
+                        text = result.kategori,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = SearchGreen,
+                            fontSize = 10.sp
+                        ),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+
                 if (result.deskripsi.isNotBlank()) {
                     Text(
                         text = result.deskripsi,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = SearchSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
+                        ),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 8.dp)

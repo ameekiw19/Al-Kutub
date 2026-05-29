@@ -127,7 +127,7 @@ class SearchController extends Controller
             'success' => true,
             'message' => 'Semua riwayat pencarian berhasil dihapus',
             'data' => [
-                'deleted' => $deleted,
+                'deleted' => $deleted ?? 0,
             ],
         ], 200);
     }
@@ -149,7 +149,7 @@ class SearchController extends Controller
             'success' => true,
             'message' => 'Riwayat pencarian berhasil dihapus',
             'data' => [
-                'id' => (int) $id,
+                'id' => (int) ($id ?? 0),
             ],
         ], 200);
     }
@@ -214,12 +214,12 @@ class SearchController extends Controller
     private function mapHistoryItem(SearchHistory $item): array
     {
         return [
-            'id' => (int) $item->id,
-            'query' => $item->query,
-            'filters' => $item->filters,
-            'result_count' => (int) $item->result_count,
-            'created_at' => optional($item->created_at)->toISOString(),
-            'updated_at' => optional($item->updated_at)->toISOString(),
+            'id' => (int) ($item->id ?? 0),
+            'query' => $item->query ?? '',
+            'filters' => $item->filters ?? [],
+            'result_count' => (int) ($item->result_count ?? 0),
+            'created_at' => $item->created_at ? $item->created_at->toISOString() : '',
+            'updated_at' => $item->updated_at ? $item->updated_at->toISOString() : '',
         ];
     }
 }

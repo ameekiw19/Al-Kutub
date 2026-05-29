@@ -15,6 +15,8 @@ import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -538,7 +540,7 @@ private fun TimeSelector(
                 TimePickerDialog(
                     context,
                     { _, selectedHour, selectedMinute ->
-                        onTimeChange(String.format("%02d:%02d", selectedHour, selectedMinute))
+                        onTimeChange(String.format(java.util.Locale.US, "%02d:%02d", selectedHour, selectedMinute))
                     },
                     hour,
                     minute,

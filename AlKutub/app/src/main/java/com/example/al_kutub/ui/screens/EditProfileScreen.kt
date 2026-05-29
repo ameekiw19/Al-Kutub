@@ -1,23 +1,29 @@
 package com.example.al_kutub.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -25,6 +31,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import android.net.Uri
+import coil.compose.AsyncImage
 import com.example.al_kutub.ui.viewmodel.AccountUiState
 import com.example.al_kutub.ui.theme.*
 import com.example.al_kutub.ui.viewmodel.AccountViewModel
@@ -48,8 +56,31 @@ fun EditProfileScreen(
     var password by remember { mutableStateOf("") }
     var passwordConfirmation by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
+    var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
+    var removePhoto by remember { mutableStateOf(false) }
     val updateProfileState by viewModel.updateProfileState.collectAsState()
-    val context = LocalContext.current
+
+    val pickImage = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            selectedImageUri = uri
+            removePhoto = false
+        }
+    }
+
+    val onRemovePhoto = {
+        when {
+            selectedImageUri != null && profile?.profilePicture.isNullOrBlank() -> {
+                selectedImageUri = null
+                removePhoto = false
+            }
+            else -> {
+                selectedImageUri = null
+                removePhoto = true
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.loadAccount()
@@ -77,6 +108,7 @@ fun EditProfileScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
@@ -137,6 +169,15 @@ fun EditProfileScreen(
                 onPasswordConfirmationChange = { passwordConfirmation = it },
                 passwordVisible = passwordVisible,
                 onPasswordVisibleToggle = { passwordVisible = !passwordVisible },
+                serverProfilePictureUrl = profile?.profilePicture,
+                selectedImageUri = selectedImageUri,
+                removePhoto = removePhoto,
+                onPickPhoto = {
+                    pickImage.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onRemovePhoto = onRemovePhoto,
                 updateProfile = {
                     if (password.isNotEmpty() && password != passwordConfirmation) return@ProfileFormContent
                     viewModel.updateProfile(
@@ -144,7 +185,9 @@ fun EditProfileScreen(
                         email = email.trim(),
                         deskripsi = deskripsi.trim().ifBlank { null },
                         password = password.ifBlank { null },
-                        passwordConfirmation = passwordConfirmation.ifBlank { null }
+                        passwordConfirmation = passwordConfirmation.ifBlank { null },
+                        profilePictureUri = selectedImageUri.takeUnless { removePhoto },
+                        removeProfilePicture = removePhoto
                     )
                 }
             )
@@ -167,8 +210,21 @@ private fun ProfileFormContent(
     onPasswordConfirmationChange: (String) -> Unit,
     passwordVisible: Boolean,
     onPasswordVisibleToggle: () -> Unit,
+    serverProfilePictureUrl: String?,
+    selectedImageUri: Uri?,
+    removePhoto: Boolean,
+    onPickPhoto: () -> Unit,
+    onRemovePhoto: () -> Unit,
     updateProfile: () -> Unit
 ) {
+    val imageModel: Any? = when {
+        selectedImageUri != null -> selectedImageUri
+        removePhoto -> null
+        !serverProfilePictureUrl.isNullOrBlank() -> serverProfilePictureUrl
+        else -> null
+    }
+    val showRemove = selectedImageUri != null || !serverProfilePictureUrl.isNullOrBlank()
+
     Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -176,6 +232,76 @@ private fun ProfileFormContent(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
+            Text(
+                "Foto profil",
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .clip(CircleShape)
+                        .background(TealMain.copy(alpha = 0.12f))
+                        .clickable(onClick = onPickPhoto),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (imageModel != null) {
+                        AsyncImage(
+                            model = imageModel,
+                            contentDescription = "Foto profil",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            text = username.firstOrNull()?.uppercase() ?: "U",
+                            color = TealMain,
+                            fontSize = 36.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(4.dp)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .clickable(onClick = onPickPhoto),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.PhotoCamera,
+                            contentDescription = "Ganti foto",
+                            modifier = Modifier.size(16.dp),
+                            tint = TealMain
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    TextButton(onClick = onPickPhoto) {
+                        Text("Pilih dari galeri", fontWeight = FontWeight.SemiBold)
+                    }
+                    if (showRemove) {
+                        TextButton(onClick = onRemovePhoto) {
+                            Text("Hapus foto", color = ErrorRed, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                    Text(
+                        "JPG atau PNG, maks. 2 MB",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
             OutlinedTextField(
                 value = username,
                 onValueChange = onUsernameChange,

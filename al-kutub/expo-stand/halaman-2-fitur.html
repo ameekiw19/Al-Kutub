@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Halaman 2 — Fitur | Al-Kutub</title>
+  <link rel="stylesheet" href="assets/expo-styles.css" />
+  <style>
+    @page { size: A4 portrait; margin: 0; }
+    .poster { min-height: 297mm; }
+    .section-num { color: var(--gold); font-weight: 800; margin-right: 0.35rem; }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    .status-ada { background: var(--green-deep); color: #fff; }
+    .status-plan { background: var(--gold); color: var(--ink); }
+  </style>
+</head>
+<body>
+  <article class="poster">
+    <span class="badge">Halaman 2 · 1.6 Fitur Aplikasi &amp; Website</span>
+
+    <h1 style="font-size:1.75rem">Fitur Platform Al-Kutub</h1>
+    <p class="subtitle" style="font-size:0.9rem">Pemetaan fitur rencana dokumen proyek ke implementasi saat ini.</p>
+
+    <h2><span class="section-num">✓</span> Sudah Tersedia</h2>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>1. Beranda</h3>
+        <ul style="font-size:0.8rem;margin:0.3rem 0 0 1rem">
+          <li>Rekomendasi &amp; kitab terbaru</li>
+          <li>Dashboard statistik admin</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>2. Katalog Buku</h3>
+        <ul style="font-size:0.8rem;margin:0.3rem 0 0 1rem">
+          <li>Kategori Tauhid, Fiqih, Akidah, dll.</li>
+          <li>Filter bahasa Arab / Indonesia</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>3. Pencarian</h3>
+        <ul style="font-size:0.8rem;margin:0.3rem 0 0 1rem">
+          <li>Judul, penulis, tema</li>
+          <li>Saran &amp; riwayat pencarian</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>4. Pembaca Digital</h3>
+        <ul style="font-size:0.8rem;margin:0.3rem 0 0 1rem">
+          <li>PDF viewer full screen</li>
+          <li>Dark mode, lanjut baca terakhir</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>5. Bookmark</h3>
+        <ul style="font-size:0.8rem;margin:0.3rem 0 0 1rem">
+          <li>Favorit &amp; tandai halaman</li>
+          <li>Riwayat baca pribadi</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>6. Download Offline</h3>
+        <ul style="font-size:0.8rem;margin:0.3rem 0 0 1rem">
+          <li>PDF tanpa internet</li>
+          <li>Sinkron saat online</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>8. Ulasan &amp; Rating</h3>
+        <ul style="font-size:0.8rem;margin:0.3rem 0 0 1rem">
+          <li>Komentar &amp; rating kitab</li>
+          <li>Diskusi per kitab</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>9. Admin Panel</h3>
+        <ul style="font-size:0.8rem;margin:0.3rem 0 0 1rem">
+          <li>Upload kitab, kelola user</li>
+          <li>Statistik kunjungan</li>
+        </ul>
+      </div>
+    </div>
+
+    <p style="font-size:0.85rem;margin:0.65rem 0">
+      <strong>10. Notifikasi:</strong> kitab baru, broadcast admin, push FCM (Android), pengaturan notifikasi.
+    </p>
+    <div class="tech-row">
+      <span class="tech-pill">Login · 2FA</span>
+      <span class="tech-pill">Artikel</span>
+      <span class="tech-pill">Mutiara Hikmah</span>
+      <span class="tech-pill">Target Baca</span>
+    </div>
+
+    <h2 style="margin-top:1.1rem"><span class="section-num">→</span> Fitur Mendatang (Rencana)</h2>
+
+    <div class="roadmap-item">
+      <span class="roadmap-tag status-plan">7</span>
+      <div style="font-size:0.86rem"><strong>Bahasa ganda</strong> — bilingual Arab–Indonesia, toggle terjemahan</div>
+    </div>
+    <div class="roadmap-item">
+      <span class="roadmap-tag status-plan">4</span>
+      <div style="font-size:0.86rem"><strong>Flipbook &amp; ePub</strong> — selain PDF; navigasi bab/subbab</div>
+    </div>
+    <div class="roadmap-item">
+      <span class="roadmap-tag status-plan">3</span>
+      <div style="font-size:0.86rem"><strong>Pencarian isi PDF</strong> — filter tingkat: pemula, menengah, lanjut</div>
+    </div>
+    <div class="roadmap-item">
+      <span class="roadmap-tag status-plan">6</span>
+      <div style="font-size:0.86rem"><strong>Watermark PDF</strong> pada unduhan offline</div>
+    </div>
+    <div class="roadmap-item">
+      <span class="roadmap-tag status-plan">11</span>
+      <div style="font-size:0.86rem"><strong>Aksesibilitas</strong> — teks ke suara (TTS), screen reader, ukuran font</div>
+    </div>
+    <div class="roadmap-item">
+      <span class="roadmap-tag status-ada" style="background:var(--green-mid)">+</span>
+      <div style="font-size:0.86rem"><strong>Play Store</strong>, login Google, aplikasi iOS (visi jangka panjang)</div>
+    </div>
+
+    <div class="theme-box" style="margin-top:1rem;font-size:0.88rem">
+      <strong>Demo expo:</strong> login → baca PDF → bookmark → notifikasi broadcast dari admin web.
+    </div>
+
+    <footer class="footer-poster">
+      <span>Al-Kutub · Fitur · Amir Syahid Al Zagi</span>
+      <span>Halaman 2 / 2</span>
+    </footer>
+  </article>
+  <p class="no-print" style="text-align:center;padding:1rem">
+    <a href="halaman-1-profil-projek.html">← Halaman 1</a> · <a href="index.html">Index</a>
+  </p>
+</body>
+</html>

@@ -310,9 +310,10 @@
         // --- 1. User Registration Chart ---
         const userRegCtx = document.getElementById('userRegistrationChart').getContext('2d');
         
-        // Gradient for Line Chart
-        let gradientReg = userRegCtx.createLinearGradient(0, 0, 0, 400);
-        gradientReg.addColorStop(0, 'rgba(67, 94, 190, 0.2)');
+        // Premium Gradient
+        let gradientReg = userRegCtx.createLinearGradient(0, 0, 0, 250);
+        gradientReg.addColorStop(0, 'rgba(67, 94, 190, 0.25)');
+        gradientReg.addColorStop(0.5, 'rgba(67, 94, 190, 0.05)');
         gradientReg.addColorStop(1, 'rgba(67, 94, 190, 0)');
 
         new Chart(userRegCtx, {
@@ -324,12 +325,15 @@
                     data: @json($grafik_user_reg),
                     borderColor: '#435ebe',
                     backgroundColor: gradientReg,
-                    borderWidth: 2,
-                    pointBackgroundColor: '#ffffff',
+                    borderWidth: 3,
+                    pointBackgroundColor: '#fff',
                     pointBorderColor: '#435ebe',
                     pointBorderWidth: 2,
-                    pointRadius: 4,
+                    pointRadius: 0,
                     pointHoverRadius: 6,
+                    pointHoverBackgroundColor: '#435ebe',
+                    pointHoverBorderColor: '#fff',
+                    pointHoverBorderWidth: 3,
                     fill: true,
                     tension: 0.4
                 }]
@@ -337,27 +341,61 @@
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: {
+                    intersect: false,
+                    mode: 'index',
+                },
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        mode: 'index',
-                        intersect: false,
                         backgroundColor: '#fff',
-                        titleColor: '#2c3e50',
-                        bodyColor: '#435ebe',
-                        borderColor: '#eef2f3',
+                        titleColor: '#1e293b',
+                        bodyColor: '#64748b',
+                        titleFont: { size: 13, weight: 'bold', family: "'Poppins', sans-serif" },
+                        bodyFont: { size: 12, family: "'Poppins', sans-serif" },
+                        padding: 12,
+                        borderColor: 'rgba(0,0,0,0.05)',
                         borderWidth: 1,
+                        displayColors: false,
+                        cornerRadius: 8,
+                        boxPadding: 4,
+                        callbacks: {
+                            label: function(context) {
+                                return ` ${context.parsed.y} Registrasi Baru`;
+                            }
+                        }
                     }
                 },
                 scales: {
                     y: {
                         beginAtZero: true,
-                        grid: { borderDash: [5, 5], color: '#f0f0f0' },
-                        ticks: { color: '#95a5a6' }
+                        grid: { 
+                            drawBorder: false,
+                            color: 'rgba(0,0,0,0.03)',
+                            lineWidth: 1
+                        },
+                        ticks: { 
+                            color: '#94a3b8',
+                            padding: 10,
+                            font: { size: 11, family: "'Poppins', sans-serif" }
+                        }
                     },
                     x: {
                         grid: { display: false },
-                        ticks: { color: '#95a5a6' }
+                        ticks: { 
+                            color: '#94a3b8',
+                            padding: 10,
+                            font: { size: 11, family: "'Poppins', sans-serif" }
+                        }
+                    }
+                },
+                animations: {
+                    tension: {
+                        duration: 1000,
+                        easing: 'linear',
+                        from: 1,
+                        to: 0.4,
+                        loop: false
                     }
                 }
             }

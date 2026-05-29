@@ -180,8 +180,8 @@ fun KitabCard(
 
 private fun formatViews(views: Int): String {
     return when {
-        views >= 1000000 -> String.format("%.1fM", views / 1000000.0)
-        views >= 1000 -> String.format("%.1fK", views / 1000.0)
+        views >= 1000000 -> String.format(java.util.Locale.US, "%.1fM", views / 1000000.0)
+        views >= 1000 -> String.format(java.util.Locale.US, "%.1fK", views / 1000.0)
         else -> views.toString()
     }
 }

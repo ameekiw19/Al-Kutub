@@ -17,8 +17,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideApiService(sessionManager: SessionManager): ApiService {
-        return ApiConfig.getApiService(sessionManager)
+    fun provideApiService(sessionManager: SessionManager, @ApplicationContext context: Context): ApiService {
+        return ApiConfig.getApiService(sessionManager, context)
     }
     
     @Provides

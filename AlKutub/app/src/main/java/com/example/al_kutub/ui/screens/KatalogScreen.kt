@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -58,6 +59,7 @@ import com.example.al_kutub.api.ApiConfig
 import com.example.al_kutub.model.Kitab
 import com.example.al_kutub.ui.viewmodel.KatalogUiState
 import com.example.al_kutub.ui.viewmodel.KatalogViewModel
+import java.util.Locale
 
 enum class CatalogViewMode {
     Grid,
@@ -86,6 +88,13 @@ private val CatalogCardBorder = Color(0xFFE8E3D5)
 private val CatalogPrimaryText = Color(0xFF1A2E1A)
 private val CatalogSecondaryText = Color(0xFF6B5E4E)
 private val CatalogMutedText = Color(0xFF8B8070)
+
+private fun categoryChipLabel(slug: String, labels: Map<String, String>): String {
+    if (slug.equals("Semua", ignoreCase = true)) return "Semua"
+    return labels[slug] ?: slug.replace('-', ' ').replaceFirstChar {
+        if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString()
+    }
+}
 
 @Composable
 fun KatalogScreen(
@@ -181,13 +190,15 @@ fun KatalogScreen(
                     (listOf("Semua") + uiState.bahasa).distinct()
                 }
 
-                LaunchedEffect(initialCategory, categories, hasAppliedInitialCategory) {
+                LaunchedEffect(initialCategory, categories, uiState.kategoriLabels, hasAppliedInitialCategory) {
                     if (hasAppliedInitialCategory || initialCategory.isNullOrBlank()) {
                         return@LaunchedEffect
                     }
 
-                    val matchedCategory = categories.firstOrNull {
-                        it.equals(initialCategory, ignoreCase = true)
+                    val labels = uiState.kategoriLabels
+                    val matchedCategory = categories.firstOrNull { slug ->
+                        slug.equals(initialCategory, ignoreCase = true) ||
+                            (labels[slug]?.equals(initialCategory, ignoreCase = true) == true)
                     }
 
                     if (matchedCategory != null) {
@@ -198,12 +209,13 @@ fun KatalogScreen(
 
                 CatalogContent(
                     categories = categories,
+                    categoryLabels = uiState.kategoriLabels,
                     selectedCategory = selectedCategory,
                     languageFilters = languageFilters,
                     selectedLanguage = selectedLanguage,
                     books = uiState.kitab,
                     viewMode = viewMode,
-                    totalCount = uiState.kitab.size,
+                    totalCount = viewModel.getTotalKitab(),
                     onSelectCategory = viewModel::selectCategory,
                     onSelectLanguage = viewModel::selectLanguage,
                     onBookClick = onKitabClick,
@@ -234,7 +246,8 @@ private fun CatalogHeader(
             .background(
                 Brush.linearGradient(colors = listOf(CatalogHeaderStart, CatalogHeaderEnd))
             )
-            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 18.dp)
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 18.dp)
     ) {
         Text(
             text = "Katalog Kitab",
@@ -348,6 +361,7 @@ private fun CatalogHeader(
 @Composable
 private fun CatalogContent(
     categories: List<String>,
+    categoryLabels: Map<String, String>,
     selectedCategory: String,
     languageFilters: List<String>,
     selectedLanguage: String,
@@ -371,7 +385,7 @@ private fun CatalogContent(
             categories.forEach { category ->
                 val isSelected = selectedCategory == category
                 Text(
-                    text = category,
+                    text = categoryChipLabel(category, categoryLabels),
                     fontSize = 13.sp,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     color = if (isSelected) Color.White else CatalogSecondaryText,
@@ -427,7 +441,10 @@ private fun CatalogContent(
             Text(
                 text = buildString {
                     append("$totalCount kitab")
-                    if (selectedCategory != "Semua") append(" · $selectedCategory")
+                    if (selectedCategory != "Semua") {
+                        append(" · ")
+                        append(categoryChipLabel(selectedCategory, categoryLabels))
+                    }
                     if (selectedLanguage != "Semua") append(" · $selectedLanguage")
                 },
                 fontSize = 13.sp,

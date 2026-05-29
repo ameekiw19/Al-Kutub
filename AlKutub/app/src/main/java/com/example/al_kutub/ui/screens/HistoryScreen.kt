@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -107,6 +109,19 @@ fun HistoryScreen(
         }
     }
 
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                viewModel.loadHistories()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
     LaunchedEffect(Unit) {
         viewModel.continueReadingEvent.collectLatest { event ->
             when (event) {
@@ -127,7 +142,8 @@ fun HistoryScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = HistoryBackground
+        containerColor = HistoryBackground,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { paddingValues ->
         Column(
             modifier = Modifier
@@ -271,7 +287,8 @@ private fun HistoryTopHeader(
         modifier = Modifier
             .fillMaxWidth()
             .background(Brush.linearGradient(colors = listOf(HistoryHeaderStart, HistoryHeaderEnd)))
-            .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 18.dp)
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 18.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -440,13 +457,13 @@ private fun HistoryBookCard(
                             .clickable(onClick = onBookClick)
                     ) {
                         Text(
-                            text = kitab.kategori,
+                            text = kitab.kategori ?: "Kategori",
                             fontSize = 11.sp,
                             color = HistoryGold,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = kitab.judul,
+                            text = kitab.judul ?: "Tanpa Judul",
                             fontSize = 15.sp,
                             color = HistoryPrimaryText,
                             fontWeight = FontWeight.Bold,
@@ -454,7 +471,7 @@ private fun HistoryBookCard(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = kitab.penulis,
+                            text = kitab.penulis ?: "Tanpa Penulis",
                             fontSize = 12.sp,
                             color = HistorySecondaryText,
                             maxLines = 1,

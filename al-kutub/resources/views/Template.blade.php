@@ -6,10 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Al-Kutub</title>
     
-    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/static/images/logo/favicon.svg') }}" media="(prefers-color-scheme: light)">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/static/images/logo/favicon-dark.svg') }}" media="(prefers-color-scheme: dark)">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/static/images/logo/favicon.svg') }}">
     <link rel="icon" type="image/png" href="{{ asset('assets/static/images/logo/favicon.png') }}">
-    <link rel="icon" type="image/png" href="{{ asset('assets/static/images/logo/favicon-dark.png') }}" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="192x192" href="{{ asset('assets/static/images/logo/favicon-192.png') }}">
     <meta name="theme-color" content="#1B5E3B">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,7 +16,6 @@
     <script src="{{url('https://kit.fontawesome.com/2e37d4b90b.js')}}" crossorigin="anonymous"></script>
 
     <link rel="stylesheet" crossorigin href="{{url('./assets/compiled/css/app.css')}}">
-    <link rel="stylesheet" crossorigin href="{{url('./assets/compiled/css/app-dark.css')}}">
     <link rel="stylesheet" crossorigin href="{{url('./assets/compiled/css/iconly.css')}}">
 
     <link rel="stylesheet" href="{{url('assets/extensions/filepond/filepond.css')}}">
@@ -31,6 +28,7 @@
     <link rel="stylesheet" href="{{url('assets/extensions/datatables.net-bs5/css/dataTables.bootstrap5.min.css')}}">
     <link rel="stylesheet" crossorigin href="{{url('./assets/compiled/css/table-datatable-jquery.css')}}">
     <link rel="stylesheet" href="{{url('./assets/compiled/css/custom-admin.css')}}">
+    <script src="{{url('assets/extensions/jquery/jquery.min.js')}}"></script>
 
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
@@ -55,14 +53,7 @@
                                 <span class="text-dark fw-bold fs-5 lh-1 d-none d-lg-block">Al-Kutub</span>
                             </a>
                         </div>
-                        <div class="theme-toggle d-flex gap-2 align-items-center mt-2 d-xl-none">
-                            <i class="bi bi-sun-fill fs-5" id="icon-light"></i>
-                            <div class="form-check form-switch fs-6">
-                                <input class="form-check-input me-0" type="checkbox" id="toggle-dark" style="cursor: pointer">
-                                <label class="form-check-label"></label>
-                            </div>
-                            <i class="bi bi-moon-fill fs-5" id="icon-dark"></i>
-                        </div>
+
                         <div class="sidebar-toggler x">
                             <a href="#" class="sidebar-hide d-xl-none d-block"><i class="bi bi-x bi-middle"></i></a>
                         </div>
@@ -114,6 +105,35 @@
                             <a href="{{ url('/admin/comments') }}" class='sidebar-link rounded-4'>
                                 <i class="fas fa-comments"></i>
                                 <span>Comments</span>
+                            </a>
+                        </li>
+
+                        <li class="sidebar-item {{ request()->routeIs('admin.review.penulis') ? 'active' : '' }}">
+                            <a href="{{ route('admin.review.penulis') }}" class='sidebar-link rounded-4'>
+                                <i class="fas fa-user-check"></i>
+                                <span>Review Penulis</span>
+                            </a>
+                        </li>
+
+                        <li class="sidebar-item {{ request()->routeIs('admin.review.artikel') ? 'active' : '' }}">
+                            <a href="{{ route('admin.review.artikel') }}" class='sidebar-link rounded-4'>
+                                <i class="fas fa-clipboard-check"></i>
+                                <span>Review Artikel</span>
+                            </a>
+                        </li>
+
+
+                        <li class="sidebar-item {{ request()->routeIs('admin.discussions.*') ? 'active' : '' }}">
+                            <a href="{{ route('admin.discussions.index') }}" class='sidebar-link rounded-4'>
+                                <i class="bi bi-chat-left-text-fill"></i>
+                                <span>Manajemen Diskusi</span>
+                            </a>
+                        </li>
+
+                        <li class="sidebar-item {{ request()->routeIs('admin.mutiara.index') ? 'active' : '' }}">
+                            <a href="{{ route('admin.mutiara.index') }}" class='sidebar-link rounded-4'>
+                                <i class="fas fa-quote-left"></i>
+                                <span>Mutiara Hikmah</span>
                             </a>
                         </li>
 
@@ -257,7 +277,6 @@
     <script src="{{url('assets/static/js/pages/filepond.js')}}"></script>
     <script src="{{url('assets/extensions/sweetalert2/sweetalert2.min.js')}}"></script>
     <script src="{{url('assets/static/js/pages/sweetalert2.js')}}"></script>
-    <script src="{{url('assets/extensions/jquery/jquery.min.js')}}"></script>
     <script src="{{url('assets/extensions/datatables.net/js/jquery.dataTables.min.js')}}"></script>
     <script src="{{url('assets/extensions/datatables.net-bs5/js/dataTables.bootstrap5.min.js')}}"></script>
     <script src="{{url('assets/static/js/pages/datatables.js')}}"></script>

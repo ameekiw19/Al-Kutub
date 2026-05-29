@@ -746,6 +746,7 @@ class ApiAuth extends Controller
             'username' => $user->username,
             'role' => $user->role,
             'email' => $user->email,
+            'profile_picture' => ($user->profile_picture && $user->profile_picture !== '') ? (string) url('profile_pictures/' . $user->profile_picture) : '',
             'token' => null,
             'refresh_token' => null,
             'requires_2fa' => false,

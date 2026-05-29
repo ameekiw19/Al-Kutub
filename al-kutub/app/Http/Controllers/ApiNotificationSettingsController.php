@@ -122,18 +122,18 @@ class ApiNotificationSettingsController extends Controller
     private function serializeSettings(UserNotificationSetting $settings): array
     {
         return [
-            'enable_notifications' => (bool) $settings->enable_notifications,
-            'new_book_notifications' => (bool) $settings->new_book_notifications,
-            'update_notifications' => (bool) $settings->update_notifications,
-            'reminder_notifications' => (bool) $settings->reminder_notifications,
-            'quiet_hours_enabled' => (bool) $settings->quiet_hours_enabled,
-            'quiet_hours_start' => $settings->quiet_hours_start,
-            'quiet_hours_end' => $settings->quiet_hours_end,
-            'sound_enabled' => (bool) $settings->sound_enabled,
-            'vibration_enabled' => (bool) $settings->vibration_enabled,
-            'led_enabled' => (bool) $settings->led_enabled,
-            'notification_style' => $settings->notification_style,
-            'categories' => (array) $settings->categories,
+            'enable_notifications' => (bool) ($settings->enable_notifications ?? true),
+            'new_book_notifications' => (bool) ($settings->new_book_notifications ?? true),
+            'update_notifications' => (bool) ($settings->update_notifications ?? true),
+            'reminder_notifications' => (bool) ($settings->reminder_notifications ?? true),
+            'quiet_hours_enabled' => (bool) ($settings->quiet_hours_enabled ?? false),
+            'quiet_hours_start' => $settings->quiet_hours_start ?? '22:00',
+            'quiet_hours_end' => $settings->quiet_hours_end ?? '08:00',
+            'sound_enabled' => (bool) ($settings->sound_enabled ?? true),
+            'vibration_enabled' => (bool) ($settings->vibration_enabled ?? true),
+            'led_enabled' => (bool) ($settings->led_enabled ?? true),
+            'notification_style' => $settings->notification_style ?? 'BASIC',
+            'categories' => (array) ($settings->categories ?? []),
         ];
     }
 }

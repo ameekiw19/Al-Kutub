@@ -174,4 +174,110 @@ trait ApiSchemaSetup
             $table->timestamps();
         });
     }
+
+    protected function createRatingsTable(): void
+    {
+        Schema::create('ratings', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedInteger('user_id');
+            $table->unsignedInteger('id_kitab');
+            $table->tinyInteger('rating')->unsigned();
+            $table->timestamps();
+            $table->unique(['user_id', 'id_kitab']);
+        });
+    }
+
+    protected function createCommentsTable(): void
+    {
+        Schema::create('comments', function (Blueprint $table) {
+            $table->increments('id_comment');
+            $table->unsignedInteger('id_kitab');
+            $table->unsignedInteger('user_id');
+            $table->text('isi_comment');
+            $table->timestamps();
+        });
+    }
+
+    protected function createHistoryTable(): void
+    {
+        Schema::create('history', function (Blueprint $table) {
+            $table->increments('id_history');
+            $table->unsignedBigInteger('user_id');
+            $table->unsignedInteger('kitab_id');
+            $table->integer('last_page')->default(1);
+            $table->integer('total_pages')->default(1);
+            $table->integer('reading_duration_seconds')->default(0);
+            $table->timestamp('last_read_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    protected function createBookmarksTable(): void
+    {
+        Schema::create('bookmarks', function (Blueprint $table) {
+            $table->increments('id_bookmark');
+            $table->unsignedInteger('id_kitab');
+            $table->unsignedBigInteger('user_id');
+            $table->timestamps();
+            $table->unique(['id_kitab', 'user_id']);
+        });
+    }
+
+    protected function createTwoFactorTable(): void
+    {
+        Schema::create('two_factor_auths', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id')->unique();
+            $table->text('secret_key')->nullable();
+            $table->json('backup_codes')->nullable();
+            $table->boolean('is_enabled')->default(false);
+            $table->timestamp('enabled_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    protected function createDownloadLogsTable(): void
+    {
+        Schema::create('download_logs', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedInteger('kitab_id');
+            $table->unsignedBigInteger('user_id')->nullable();
+            $table->string('ip_address', 45)->nullable();
+            $table->timestamps();
+        });
+    }
+
+    protected function createPasswordResetsTable(): void
+    {
+        Schema::create('password_resets', function (Blueprint $table) {
+            $table->string('email')->index();
+            $table->string('token');
+            $table->timestamp('created_at')->nullable();
+        });
+    }
+
+    protected function createPersonalAccessTokensTable(): void
+    {
+        Schema::create('personal_access_tokens', function (Blueprint $table) {
+            $table->id();
+            $table->morphs('tokenable');
+            $table->string('name');
+            $table->string('token', 64)->unique();
+            $table->text('abilities')->nullable();
+            $table->timestamp('last_used_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    protected function createUserNotificationSettingsTable(): void
+    {
+        Schema::create('user_notification_settings', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('user_id')->unique();
+            $table->boolean('email_enabled')->default(true);
+            $table->boolean('push_enabled')->default(true);
+            $table->string('notification_style')->default('all');
+            $table->timestamps();
+        });
+    }
 }

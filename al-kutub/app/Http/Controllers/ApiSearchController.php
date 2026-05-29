@@ -27,7 +27,7 @@ class ApiSearchController extends Controller
             ->limit($limit)
             ->pluck('judul')
             ->map(function ($text) {
-                return ['text' => $text, 'type' => 'query'];
+                return ['text' => $text ?? '', 'type' => 'query'];
             });
 
         $authorMatches = Kitab::published()->where('penulis', 'like', "%{$query}%")
@@ -35,7 +35,7 @@ class ApiSearchController extends Controller
             ->pluck('penulis')
             ->unique()
             ->map(function ($text) {
-                return ['text' => $text, 'type' => 'author'];
+                return ['text' => $text ?? '', 'type' => 'author'];
             });
 
         $categoryMatches = Kitab::published()->where('kategori', 'like', "%{$query}%")
@@ -43,7 +43,7 @@ class ApiSearchController extends Controller
             ->pluck('kategori')
             ->unique()
             ->map(function ($text) {
-                return ['text' => $text, 'type' => 'category'];
+                return ['text' => $text ?? '', 'type' => 'category'];
             });
 
         $languageMatches = Kitab::published()->where('bahasa', 'like', "%{$query}%")
@@ -51,7 +51,7 @@ class ApiSearchController extends Controller
             ->pluck('bahasa')
             ->unique()
             ->map(function ($text) {
-                return ['text' => $text, 'type' => 'language'];
+                return ['text' => $text ?? '', 'type' => 'language'];
             });
 
         $suggestions = $suggestions
@@ -83,10 +83,10 @@ class ApiSearchController extends Controller
             ->get()
             ->map(function ($item) {
                 return [
-                    'id' => $item->id,
-                    'query' => $item->query,
-                    'created_at' => optional($item->created_at)->toIso8601String(),
-                    'result_count' => (int) $item->result_count,
+                    'id' => $item->id ?? 0,
+                    'query' => $item->query ?? '',
+                    'created_at' => $item->created_at ? $item->created_at->toIso8601String() : '',
+                    'result_count' => (int) ($item->result_count ?? 0),
                 ];
             });
 
@@ -135,8 +135,8 @@ class ApiSearchController extends Controller
             'success' => true,
             'message' => 'Search history saved',
             'data' => [
-                'id' => $history->id,
-                'query' => $history->query,
+                'id' => $history->id ?? 0,
+                'query' => $history->query ?? '',
             ],
         ], 201);
     }
@@ -157,7 +157,7 @@ class ApiSearchController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Search history deleted',
-            'data' => ['id' => (int) $id],
+            'data' => ['id' => (int) ($id ?? 0)],
         ]);
     }
 
@@ -169,7 +169,7 @@ class ApiSearchController extends Controller
             'success' => true,
             'message' => 'All search history cleared',
             'data' => [
-                'deleted_count' => $deletedCount,
+                'deleted_count' => $deletedCount ?? 0,
             ],
         ]);
     }

@@ -38,7 +38,7 @@
                             <div class="mb-4">
                                 <label class="form-label text-muted small fw-bold">SAMPUL KITAB</label>
                                 <div class="filepond-wrapper">
-                                    <input type="file" name="cover" class="tambah-kitab-cover" accept="image/*" required>
+                                    <input type="file" name="cover" class="tambah-kitab-cover" accept="image/jpeg, image/png, image/jpg" required>
                                 </div>
                                 <p class="text-muted text-center small mt-2 fst-italic">
                                     Format: JPG/PNG, Rasio potret disarankan.
@@ -47,10 +47,16 @@
 
                             <hr class="border-secondary opacity-10">
 
-                            {{-- PDF Upload --}}
+                            {{-- PDF URL --}}
                             <div class="mb-2">
-                                <label class="form-label text-muted small fw-bold">FILE PDF</label>
-                                <input type="file" name="file_pdf" class="tambah-kitab-pdf" accept="application/pdf" required>
+                                <label class="form-label text-muted small fw-bold">LINK FILE PDF (URL)</label>
+                                <div class="input-wrapper position-relative">
+                                    <input type="url" name="file_pdf" class="form-control" placeholder="https://example.com/kitab.pdf" required style="padding-left: 40px;">
+                                    <i class="bi bi-link-45deg position-absolute text-muted fs-5" style="left: 12px; top: 50%; transform: translateY(-50%);"></i>
+                                </div>
+                                <p class="text-muted small mt-2">
+                                    Masukkan link langsung ke file PDF.
+                                </p>
                             </div>
                         </div>
                     </div>
@@ -64,7 +70,7 @@
                             <div class="mb-4">
                                 <label class="form-label fw-bold text-muted small">JUDUL KITAB</label>
                                 <div class="input-wrapper position-relative">
-                                    <input type="text" class="form-control form-control-lg" id="judul" name="judul" placeholder="Masukkan judul lengkap..." required style="padding-left: 48px; font-weight: 600;">
+                                    <input type="text" class="form-control form-control-lg" id="judul" name="judul" placeholder="Masukkan judul lengkap..." required minlength="3" maxlength="255" style="padding-left: 48px; font-weight: 600;">
                                     <i class="bi bi-book position-absolute text-muted fs-5" style="left: 16px; top: 50%; transform: translateY(-50%);"></i>
                                 </div>
                             </div>
@@ -74,7 +80,7 @@
                                 <div class="col-md-7">
                                     <label class="form-label fw-bold text-muted small">PENULIS / PENGARANG</label>
                                     <div class="input-wrapper position-relative">
-                                        <input type="text" class="form-control" id="penulis" name="penulis" placeholder="Nama penulis..." required style="padding-left: 45px;">
+                                        <input type="text" class="form-control" id="penulis" name="penulis" placeholder="Nama penulis..." required minlength="3" maxlength="255" style="padding-left: 45px;">
                                         <i class="bi bi-person position-absolute text-muted" style="left: 16px; top: 50%; transform: translateY(-50%);"></i>
                                     </div>
                                 </div>
@@ -109,7 +115,7 @@
                             {{-- Description --}}
                             <div class="mb-2">
                                 <label class="form-label fw-bold text-muted small">DESKRIPSI / SINOPSIS</label>
-                                <textarea class="form-control" id="deskripsi" name="deskripsi" rows="6" placeholder="Tuliskan ringkasan isi kitab..." required></textarea>
+                                <textarea class="form-control" id="deskripsi" name="deskripsi" rows="6" placeholder="Tuliskan ringkasan isi kitab..." required minlength="10" maxlength="2000"></textarea>
                                 <div class="text-end mt-1">
                                     <small class="text-muted"><span id="charCount">0</span> karakter</small>
                                 </div>
@@ -166,6 +172,55 @@
             countSpan.textContent = textarea.value.length;
         });
 
+        // Auto-convert common cloud links to direct links
+        const pdfInput = document.querySelector('input[name="file_pdf"]');
+        if (pdfInput) {
+            pdfInput.addEventListener('blur', function() {
+                let url = this.value.trim();
+                if (!url) return;
+
+                // Google Drive conversion
+                if (url.includes('drive.google.com')) {
+                    const match = url.match(/\/d\/(.+?)\/(view|edit|usp=sharing)/) || url.match(/\/d\/(.+)$/);
+                    if (match && match[1]) {
+                        this.value = `https://drive.google.com/uc?export=download&id=${match[1]}`;
+                        Toastify({
+                            text: "Link Google Drive diubah ke format direct download otomatis.",
+                            duration: 3000,
+                            close: true,
+                            gravity: "top",
+                            position: "right",
+                            backgroundColor: "#4fbe87",
+                        }).showToast();
+                    }
+                }
+                // Dropbox conversion
+                else if (url.includes('dropbox.com')) {
+                    if (url.includes('dl=0')) {
+                        this.value = url.replace('dl=0', 'raw=1');
+                        Toastify({
+                            text: "Link Dropbox diubah ke format direct download otomatis.",
+                            duration: 3000,
+                            close: true,
+                            gravity: "top",
+                            position: "right",
+                            backgroundColor: "#4fbe87",
+                        }).showToast();
+                    } else if (!url.includes('raw=1')) {
+                        this.value = url + (url.includes('?') ? '&raw=1' : '?raw=1');
+                        Toastify({
+                            text: "Link Dropbox diubah ke format direct download otomatis.",
+                            duration: 3000,
+                            close: true,
+                            gravity: "top",
+                            position: "right",
+                            backgroundColor: "#4fbe87",
+                        }).showToast();
+                    }
+                }
+            });
+        }
+
         // Initialize FilePond untuk form Tambah Kitab (class unik agar tidak konflik dengan filepond.js global)
         FilePond.registerPlugin(FilePondPluginImagePreview, FilePondPluginFileValidateSize, FilePondPluginFileValidateType);
         
@@ -182,22 +237,11 @@
                 credits: null,
                 allowImagePreview: true,
                 acceptedFileTypes: ['image/png', 'image/jpg', 'image/jpeg'],
-                maxFileSize: '2MB',
-                storeAsFile: true,
-            });
-        }
-
-        const pdfInput = document.querySelector('.tambah-kitab-pdf');
-        if (pdfInput) {
-            FilePond.create(pdfInput, {
-                labelIdle: '<i class="bi bi-file-pdf fs-2 d-block mb-2"></i> Pilih File PDF',
-                credits: null,
-                allowImagePreview: false,
-                acceptedFileTypes: ['application/pdf'],
                 maxFileSize: '10MB',
                 storeAsFile: true,
             });
         }
+
 
         // AJAX Submission
         document.getElementById('kitabForm').addEventListener('submit', function(e) {
@@ -207,92 +251,41 @@
             const loader = document.getElementById('btnLoader');
             const text = btn.querySelector('.btn-text');
 
-            // Client-side validation (FilePond menyimpan file di input asli)
-            const coverInput = document.querySelector('input[name="cover"]');
-            const pdfInput = document.querySelector('input[name="file_pdf"]');
-            const coverFile = coverInput && coverInput.files ? coverInput.files[0] : null;
-            const pdfFile = pdfInput && pdfInput.files ? pdfInput.files[0] : null;
-            
             // Validate text fields
             const judul = document.querySelector('input[name="judul"]').value.trim();
             const penulis = document.querySelector('input[name="penulis"]').value.trim();
             const deskripsi = document.querySelector('textarea[name="deskripsi"]').value.trim();
             const kategori = document.querySelector('input[name="kategori"]:checked');
             const bahasa = document.querySelector('select[name="bahasa"]').value;
+            const pdfInput = document.querySelector('input[name="file_pdf"]');
+            const pdfUrl = pdfInput ? pdfInput.value.trim() : '';
+
+            // Get FilePond instance for cover
+            const pond = FilePond.find(document.querySelector('.tambah-kitab-cover'));
+            const hasCover = pond && pond.getFiles().length > 0;
             
             console.log('Form validation:', {
                 judul, penulis, deskripsi, 
                 kategori: kategori ? kategori.value : null,
                 bahasa,
-                hasCover: !!coverFile,
-                hasPdf: !!pdfFile
+                hasCover,
+                hasPdf: !!pdfUrl
             });
             
-            if (!judul || !penulis || !deskripsi || !kategori || !bahasa) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Validasi Gagal',
-                    html: `
-                        <div style="text-align: left;">
-                            ${!judul ? '• Judul kitab harus diisi<br>' : ''}
-                            ${!penulis ? '• Penulis harus diisi<br>' : ''}
-                            ${!deskripsi ? '• Deskripsi harus diisi<br>' : ''}
-                            ${!kategori ? '• Kategori harus dipilih<br>' : ''}
-                            ${!bahasa ? '• Bahasa harus dipilih<br>' : ''}
-                        </div>
-                    `,
-                    confirmButtonColor: '#dc3545'
-                });
-                return;
-            }
-            
-            if (!coverFile || !pdfFile) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Validasi Gagal',
-                    text: 'File PDF dan Cover harus diupload!',
-                    confirmButtonColor: '#dc3545'
-                });
-                return;
-            }
+            if (!judul || !penulis || !deskripsi || !kategori || !bahasa || !pdfUrl || !hasCover) {
+                let missingFields = [];
+                if (!judul) missingFields.push('Judul Kitab');
+                if (!penulis) missingFields.push('Penulis');
+                if (!deskripsi) missingFields.push('Deskripsi');
+                if (!kategori) missingFields.push('Kategori');
+                if (!bahasa) missingFields.push('Bahasa');
+                if (!pdfUrl) missingFields.push('Link PDF');
+                if (!hasCover) missingFields.push('Sampul Kitab');
 
-            // Check file sizes
-            if (pdfFile.size > 10 * 1024 * 1024) { // 10MB
-                Swal.fire({
-                    icon: 'error', 
-                    title: 'File Terlalu Besar',
-                    text: 'Ukuran file PDF maksimal 10MB',
-                    confirmButtonColor: '#dc3545'
-                });
-                return;
-            }
-
-            if (coverFile.size > 2 * 1024 * 1024) { // 2MB
                 Swal.fire({
                     icon: 'error',
-                    title: 'File Terlalu Besar', 
-                    text: 'Ukuran file cover maksimal 2MB',
-                    confirmButtonColor: '#dc3545'
-                });
-                return;
-            }
-
-            // Check file types
-            if (!pdfFile.type.includes('pdf')) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Format Tidak Valid',
-                    text: 'File PDF harus berekstensi .pdf',
-                    confirmButtonColor: '#dc3545'
-                });
-                return;
-            }
-
-            if (!coverFile.type.includes('image/')) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Format Tidak Valid',
-                    text: 'File cover harus berupa gambar (JPG/PNG)',
+                    title: 'Data Belum Lengkap',
+                    html: `Silakan lengkapi bidang berikut:<br><br><div class="text-start ps-4"><b>${missingFields.join('</b>, <b>')}</b></div>`,
                     confirmButtonColor: '#dc3545'
                 });
                 return;
@@ -310,12 +303,10 @@
                 console.log(`${key}: ${value}`);
             }
 
-            // Add file info for debugging
-            console.log('Uploading files:', {
-                pdf: pdfFile.name,
-                pdf_size: (pdfFile.size / 1024 / 1024).toFixed(2) + 'MB',
-                cover: coverFile.name,
-                cover_size: (coverFile.size / 1024 / 1024).toFixed(2) + 'MB'
+            // Add info for debugging
+            console.log('Uploading with link:', {
+                pdf_url: pdfUrl,
+                hasCover: hasCover
             });
 
             fetch("{{ route('admin.kitab.store') }}", {

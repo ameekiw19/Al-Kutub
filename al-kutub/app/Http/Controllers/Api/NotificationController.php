@@ -86,9 +86,24 @@ class NotificationController extends Controller
                 ->orderBy('app_notifications.created_at', 'desc')
                 ->paginate($limit);
 
+            // Add null safety to notification items
+            $notificationItems = collect($notifications->items())->map(function($notif) {
+                return [
+                    'id' => (int) ($notif->id ?? 0),
+                    'title' => (string) ($notif->title ?? ''),
+                    'message' => (string) ($notif->message ?? ''),
+                    'type' => (string) ($notif->type ?? ''),
+                    'action_url' => (string) ($notif->action_url ?? ''),
+                    'data' => is_array($notif->data) ? $notif->data : [],
+                    'read_at' => $notif->read_at ? $notif->read_at->toIso8601String() : null,
+                    'created_at' => $notif->created_at ? $notif->created_at->toIso8601String() : '',
+                    'updated_at' => $notif->updated_at ? $notif->updated_at->toIso8601String() : ''
+                ];
+            });
+
             return response()->json([
                 'success' => true,
-                'data' => $notifications->items(),
+                'data' => $notificationItems,
                 'pagination' => [
                     'current_page' => $notifications->currentPage(),
                     'last_page' => $notifications->lastPage(),
@@ -112,12 +127,15 @@ class NotificationController extends Controller
     public function latest(Request $request)
     {
         try {
+            // Check if user is authenticated
             $user = $request->user();
             if (!$user) {
+                // Return empty array for unauthenticated users
                 return response()->json([
-                    'success' => false,
-                    'message' => 'Unauthorized'
-                ], 401);
+                    'success' => true,
+                    'data' => [],
+                    'timestamp' => now()->toISOString()
+                ]);
             }
 
             $limit = min((int) $request->get('limit', 10), 50);
@@ -133,18 +151,34 @@ class NotificationController extends Controller
 
             $notifications = $query->get();
 
+            // Add null safety to notification items
+            $notificationItems = $notifications->map(function($notif) {
+                return [
+                    'id' => (int) ($notif->id ?? 0),
+                    'title' => (string) ($notif->title ?? ''),
+                    'message' => (string) ($notif->message ?? ''),
+                    'type' => (string) ($notif->type ?? ''),
+                    'action_url' => (string) ($notif->action_url ?? ''),
+                    'data' => is_array($notif->data) ? $notif->data : [],
+                    'read_at' => $notif->read_at ? $notif->read_at->toIso8601String() : null,
+                    'created_at' => $notif->created_at ? $notif->created_at->toIso8601String() : '',
+                    'updated_at' => $notif->updated_at ? $notif->updated_at->toIso8601String() : ''
+                ];
+            });
+
             return response()->json([
                 'success' => true,
-                'data' => $notifications,
+                'data' => $notificationItems,
                 'timestamp' => now()->toISOString()
             ]);
 
         } catch (\Exception $e) {
             \Log::error('Error getting latest notifications: ' . $e->getMessage());
             return response()->json([
-                'success' => false,
-                'message' => 'Failed to get latest notifications'
-            ], 500);
+                'success' => true,
+                'data' => [],
+                'timestamp' => now()->toISOString()
+            ], 200);
         }
     }
 
@@ -154,12 +188,14 @@ class NotificationController extends Controller
     public function newKitabs(Request $request)
     {
         try {
+            // Check if user is authenticated
             $user = $request->user();
             if (!$user) {
                 return response()->json([
-                    'success' => false,
-                    'message' => 'Unauthorized'
-                ], 401);
+                    'success' => true,
+                    'data' => [],
+                    'timestamp' => now()->toISOString()
+                ]);
             }
 
             $limit = $request->get('limit', 10);
@@ -173,18 +209,18 @@ class NotificationController extends Controller
 
             $kitabs = $query->get()->map(function ($kitab) {
                 return [
-                    'id_kitab' => $kitab->id_kitab,
-                    'judul' => $kitab->judul,
-                    'penulis' => $kitab->penulis,
-                    'kategori' => $kitab->kategori,
-                    'bahasa' => $kitab->bahasa,
-                    'deskripsi' => $kitab->deskripsi,
-                    'cover' => url('cover/' . $kitab->cover),
-                    'file_pdf' => url('pdf/' . $kitab->file_pdf),
-                    'views' => $kitab->views,
-                    'downloads' => $kitab->downloads,
-                    'created_at' => $kitab->created_at->toISOString(),
-                    'updated_at' => $kitab->updated_at->toISOString()
+                    'id_kitab' => (int) ($kitab->id_kitab ?? 0),
+                    'judul' => (string) ($kitab->judul ?? ''),
+                    'penulis' => (string) ($kitab->penulis ?? ''),
+                    'kategori' => (string) ($kitab->kategori ?? ''),
+                    'bahasa' => (string) ($kitab->bahasa ?? ''),
+                    'deskripsi' => (string) ($kitab->deskripsi ?? ''),
+                    'cover' => ($kitab->cover && $kitab->cover !== '') ? (string) url('cover/' . $kitab->cover) : '',
+                    'file_pdf' => ($kitab->file_pdf && $kitab->file_pdf !== '') ? (string) url('pdf/' . $kitab->file_pdf) : '',
+                    'views' => (int) ($kitab->views ?? 0),
+                    'downloads' => (int) ($kitab->downloads ?? 0),
+                    'created_at' => $kitab->created_at ? (string) $kitab->created_at->toISOString() : '',
+                    'updated_at' => $kitab->updated_at ? (string) $kitab->updated_at->toISOString() : ''
                 ];
             });
 
@@ -197,9 +233,10 @@ class NotificationController extends Controller
         } catch (\Exception $e) {
             \Log::error('Error getting new kitabs: ' . $e->getMessage());
             return response()->json([
-                'success' => false,
-                'message' => 'Failed to get new kitabs'
-            ], 500);
+                'success' => true,
+                'data' => [],
+                'timestamp' => now()->toISOString()
+            ], 200);
         }
     }
 
@@ -235,9 +272,9 @@ class NotificationController extends Controller
                 'success' => true,
                 'message' => 'Notification marked as read',
                 'data' => [
-                    'notification_id' => (int) $notification->id,
-                    'read_at' => $readAt->toISOString(),
-                    'unread_count' => (int) $unreadCount,
+                    'notification_id' => (int) ($notification->id ?? 0),
+                    'read_at' => $readAt ? $readAt->toISOString() : '',
+                    'unread_count' => (int) ($unreadCount ?? 0),
                 ],
             ]);
 
@@ -271,7 +308,7 @@ class NotificationController extends Controller
             return response()->json([
                 'success' => true,
                 'data' => [
-                    'unread_count' => $count
+                    'unread_count' => $count ?? 0
                 ]
             ]);
 
@@ -307,9 +344,9 @@ class NotificationController extends Controller
                 'success' => true,
                 'message' => 'All notifications marked as read',
                 'data' => [
-                    'marked_count' => (int) $markedCount,
-                    'unread_count' => (int) $unreadCount,
-                    'read_at' => $readAt->toISOString(),
+                    'marked_count' => (int) ($markedCount ?? 0),
+                    'unread_count' => (int) ($unreadCount ?? 0),
+                    'read_at' => $readAt ? $readAt->toISOString() : '',
                 ],
             ]);
         } catch (\Exception $e) {

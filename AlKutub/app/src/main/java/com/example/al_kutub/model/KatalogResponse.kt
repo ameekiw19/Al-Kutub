@@ -11,6 +11,7 @@ data class KatalogResponse(
 
 data class KatalogData(
     @SerializedName("kategori") val kategori: List<String> = emptyList(),
+    @SerializedName("kategori_labels") val kategoriLabels: Map<String, String>? = null,
     @SerializedName("kitab") val kitab: List<Kitab> = emptyList(),
     @SerializedName("bahasa") val bahasa: List<String> = emptyList(),
     @SerializedName("bookmarkedIds") val bookmarkedIds: List<Int> = emptyList()

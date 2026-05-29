@@ -9,8 +9,11 @@ import androidx.work.WorkManager
 import com.example.al_kutub.data.repository.OfflineSyncRepository
 import com.example.al_kutub.worker.NotificationWorker
 import com.example.al_kutub.worker.OfflineSyncWorker
-import com.example.al_kutub.utils.FcmTokenManager
+import com.example.al_kutub.utils.AppLogger
 import com.example.al_kutub.utils.FcmDebugger
+import com.example.al_kutub.utils.FcmIntegrationChecker
+import com.example.al_kutub.utils.FcmTokenManager
+import com.example.al_kutub.utils.FirebaseIntegrationValidator
 import com.example.al_kutub.utils.SessionManager
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.messaging.FirebaseMessaging
@@ -38,13 +41,21 @@ class AlKutubApp : Application() {
     @Inject
     lateinit var sessionManager: SessionManager
 
+    @Inject
+    lateinit var fcmIntegrationChecker: FcmIntegrationChecker
+
     override fun onCreate() {
         super.onCreate()
         PDFBoxResourceLoader.init(this)
-        
-        // Debug Firebase configuration first
-        fcmDebugger.checkFirebaseConfig()
-        
+
+        FirebaseIntegrationValidator.logResult()
+        AppLogger.d("AlKutubApp", "Laravel URL: ${BuildConfig.LARAVEL_APP_URL}")
+        AppLogger.d("AlKutubApp", "API base: ${BuildConfig.BASE_API_URL}")
+
+        if (BuildConfig.DEBUG) {
+            fcmDebugger.checkFirebaseConfig()
+        }
+
         createNotificationChannel()
         setupCrashMonitoring()
         setupNotificationWorker()
@@ -56,14 +67,15 @@ class AlKutubApp : Application() {
         FirebaseMessaging.getInstance().subscribeToTopic("all_users")
             .addOnCompleteListener { task ->
                 if (task.isSuccessful) {
-                    android.util.Log.d("AlKutubApp", "Subscribed to topic: all_users")
+                    AppLogger.d("AlKutubApp", "Subscribed to topic: all_users")
                 } else {
-                    android.util.Log.e("AlKutubApp", "Failed to subscribe to topic", task.exception)
+                    AppLogger.e("AlKutubApp", "Failed to subscribe to topic: ${task.exception?.message}")
                 }
             }
-        
-        // Debug FCM initialization
-        fcmDebugger.debugFcmInitialization()
+
+        if (BuildConfig.DEBUG) {
+            fcmDebugger.debugFcmInitialization()
+        }
     }
 
     private fun createNotificationChannel() {
@@ -79,7 +91,7 @@ class AlKutubApp : Application() {
             
             val notificationManager = getSystemService(android.app.NotificationManager::class.java)
             notificationManager.createNotificationChannel(channel)
-            android.util.Log.d("AlKutubApp", "Notification channel created on startup")
+            AppLogger.d("AlKutubApp", "Notification channel created on startup")
         }
     }
 
@@ -127,14 +139,17 @@ class AlKutubApp : Application() {
     private fun initializeFcmToken() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                // Get FCM token
-                val token = FirebaseMessaging.getInstance().token.await()
-                
-                // Simpan dan kirim token ke server
-                fcmTokenManager.saveAndSendToken(token)
-                
+                if (sessionManager.isLoggedIn()) {
+                    fcmTokenManager.fetchAndSyncToken()
+                    if (BuildConfig.DEBUG) {
+                        fcmIntegrationChecker.verifyEndToEnd()
+                    }
+                } else {
+                    val token = FirebaseMessaging.getInstance().token.await()
+                    fcmTokenManager.saveAndSendToken(token)
+                }
             } catch (e: Exception) {
-                e.printStackTrace()
+                AppLogger.e("AlKutubApp", "FCM init failed", e)
             }
         }
     }

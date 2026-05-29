@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Stand Backdrop | Al-Kutub</title>
+  <link rel="stylesheet" href="assets/expo-styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&display=swap" rel="stylesheet" />
+  <style>
+    @page { size: 800mm 2000mm; margin: 0; }
+    body { background: #0b3d32; }
+    .backdrop-inner {
+      border: 4px solid #d4a84b;
+      margin: 40mm;
+      padding: 50mm 40mm;
+      height: calc(100% - 80mm);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+    .student-block {
+      margin-top: 3rem;
+      font-size: 1.4rem;
+      line-height: 1.7;
+      opacity: 0.95;
+    }
+    .qr-placeholder {
+      margin-top: 4rem;
+      padding: 1.5rem 2.5rem;
+      border: 2px dashed rgba(255,255,255,0.4);
+      font-size: 1.1rem;
+      color: rgba(255,255,255,0.75);
+    }
+  </style>
+</head>
+<body>
+  <div class="backdrop">
+    <div class="backdrop-inner">
+      <p class="platforms">Website · Aplikasi Android · Dakwah Digital</p>
+      <h1>
+        Al-Kutub
+        <span class="arabic-title arabic">الكتب</span>
+      </h1>
+      <p class="tagline">Literasi Keislaman Digital — Manhaj Salaf</p>
+      <p class="features-line" style="font-size:1.2rem;margin-top:2rem">
+        Kitab Arab &amp; Terjemahan · PDF · Offline · Gratis
+      </p>
+      <div class="student-block">
+        <strong>Amir Syahid Al Zagi</strong><br />
+        3 Ulya Salafiyyah / 12 SMA · Jurusan Pemrograman
+      </div>
+      <div class="qr-placeholder">[ QR demo website / aplikasi ]</div>
+    </div>
+  </div>
+  <p class="no-print" style="text-align:center;padding:1rem;color:#fff;background:#333">
+    <a href="index.html" style="color:#d4a84b">← Index</a>
+  </p>
+</body>
+</html>

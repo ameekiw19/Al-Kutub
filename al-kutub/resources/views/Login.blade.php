@@ -439,11 +439,29 @@
                 </div>
             </div>
             
-            <a href="#" class="forgot-link" onclick="alert('Fitur lupa password akan segera tersedia!'); return false;">Lupa kata sandi?</a>
+            <a href="{{ route('password.request') }}" class="forgot-link">Lupa kata sandi?</a>
 
             <button type="submit" class="btn-submit" @if(session('countdown')) disabled style="opacity: 0.5; background: #8BAD9A; cursor: not-allowed;" @endif>
                 Masuk
             </button>
+            
+            <a href="{{ route('google.login') }}" class="btn-submit" style="background: white; color: #444; border: 1px solid #ddd; margin-top: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+                <img src="https://developers.google.com/identity/images/g-logo.png" alt="Google" style="width: 20px; height: 20px;">
+                Masuk dengan Google
+            </a>
+
+            @if(session('unverified_email'))
+            <div style="margin-top: 15px; text-align: center;">
+                <p style="font-size: 13px; color: var(--android-text-muted); margin-bottom: 5px;">Belum menerima email?</p>
+                <form action="{{ route('verification.resend') }}" method="POST" style="display: inline;">
+                    @csrf
+                    <input type="hidden" name="email" value="{{ session('unverified_email') }}">
+                    <button type="submit" style="background: none; border: none; color: var(--android-header-start); font-weight: 600; cursor: pointer; font-size: 13px; text-decoration: underline;">
+                        Kirim Ulang Email Verifikasi
+                    </button>
+                </form>
+            </div>
+            @endif
 
             <div class="divider">atau</div>
 

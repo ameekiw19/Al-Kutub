@@ -46,6 +46,7 @@ fun LeaderboardScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = { Text("Papan Peringkat", fontWeight = FontWeight.Bold) },

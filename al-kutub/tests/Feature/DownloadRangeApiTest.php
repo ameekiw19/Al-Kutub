@@ -19,9 +19,10 @@ class DownloadRangeApiTest extends TestCase
         parent::setUp();
 
         $this->useSqliteMemoryOrSkip();
-        $this->resetTables(['kitab', 'users']);
+        $this->resetTables(['kitab', 'users', 'download_logs']);
         $this->createUsersTable();
         $this->createKitabTable();
+        $this->createDownloadLogsTable();
 
         $dir = public_path('pdf');
         if (!is_dir($dir)) {

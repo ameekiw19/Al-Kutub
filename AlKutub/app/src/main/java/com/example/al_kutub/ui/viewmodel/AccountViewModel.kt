@@ -1,9 +1,11 @@
 package com.example.al_kutub.ui.viewmodel
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.al_kutub.model.*
 import com.example.al_kutub.repository.AccountRepository
+import com.example.al_kutub.utils.FcmTokenManager
 import com.example.al_kutub.utils.SessionManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +41,8 @@ sealed class CommentsUiState {
 @HiltViewModel
 class AccountViewModel @Inject constructor(
     private val repository: AccountRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val fcmTokenManager: FcmTokenManager
 ) : ViewModel() {
 
     private val _accountState = MutableStateFlow<AccountUiState>(AccountUiState.Loading)
@@ -74,7 +77,12 @@ class AccountViewModel @Inject constructor(
 
                 val response = repository.getAccount()
                 if (response.isSuccessful && response.body()?.success == true) {
-                    _accountState.value = AccountUiState.Success(response.body()!!.data)
+                    val accountData = response.body()?.data ?: run {
+                        _accountState.value = AccountUiState.Error("Data akun tidak tersedia")
+                        return@launch
+                    }
+                    sessionManager.saveProfilePicture(accountData.profile.profilePicture)
+                    _accountState.value = AccountUiState.Success(accountData)
                 } else {
                     _accountState.value = AccountUiState.Error(
                         response.body()?.message ?: "Gagal memuat data akun"
@@ -102,7 +110,10 @@ class AccountViewModel @Inject constructor(
 
                 val response = repository.getAccountHistory()
                 if (response.isSuccessful && response.body()?.success == true) {
-                    val data = response.body()!!.data
+                    val data = response.body()?.data ?: run {
+                        _historyState.value = HistoryUiState.Error("Data riwayat tidak tersedia")
+                        return@launch
+                    }
                     _historyState.value = HistoryUiState.Success(data)
                 } else {
                     _historyState.value = HistoryUiState.Error(
@@ -131,7 +142,10 @@ class AccountViewModel @Inject constructor(
 
                 val response = repository.getAccountBookmarks()
                 if (response.isSuccessful && response.body()?.success == true) {
-                    val data = response.body()!!.data
+                    val data = response.body()?.data ?: run {
+                        _bookmarksState.value = BookmarksUiState.Error("Data bookmark tidak tersedia")
+                        return@launch
+                    }
                     _bookmarksState.value = BookmarksUiState.Success(data)
                 } else {
                     _bookmarksState.value = BookmarksUiState.Error(
@@ -160,7 +174,10 @@ class AccountViewModel @Inject constructor(
 
                 val response = repository.getAccountComments()
                 if (response.isSuccessful && response.body()?.success == true) {
-                    val data = response.body()!!.data
+                    val data = response.body()?.data ?: run {
+                        _commentsState.value = CommentsUiState.Error("Data komentar tidak tersedia")
+                        return@launch
+                    }
                     _commentsState.value = CommentsUiState.Success(data)
                 } else {
                     _commentsState.value = CommentsUiState.Error(
@@ -186,14 +203,11 @@ class AccountViewModel @Inject constructor(
                     return@launch
                 }
 
-                val response = repository.logout()
-                if (response.isSuccessful && response.body()?.success == true) {
-                    // Hapus session
-                    sessionManager.logout()
-                    _logoutState.value = true
-                } else {
-                    _logoutState.value = false
-                }
+                fcmTokenManager.logoutCleanup()
+
+                runCatching { repository.logout() }
+                sessionManager.logout()
+                _logoutState.value = true
             } catch (e: Exception) {
                 _logoutState.value = false
             }
@@ -210,7 +224,15 @@ class AccountViewModel @Inject constructor(
     /**
      * Update profile
      */
-    fun updateProfile(username: String, email: String, deskripsi: String?, password: String? = null, passwordConfirmation: String? = null) {
+    fun updateProfile(
+        username: String,
+        email: String,
+        deskripsi: String?,
+        password: String? = null,
+        passwordConfirmation: String? = null,
+        profilePictureUri: Uri? = null,
+        removeProfilePicture: Boolean = false
+    ) {
         viewModelScope.launch {
             try {
                 if (!sessionManager.isLoggedIn()) {
@@ -218,15 +240,15 @@ class AccountViewModel @Inject constructor(
                     return@launch
                 }
 
-                val request = UpdateProfileRequest(
+                val response = repository.updateProfile(
                     username = username,
                     email = email,
                     deskripsi = deskripsi,
                     password = password,
-                    passwordConfirmation = passwordConfirmation
+                    passwordConfirmation = passwordConfirmation,
+                    profilePictureUri = profilePictureUri,
+                    removeProfilePicture = removeProfilePicture
                 )
-
-                val response = repository.updateProfile(request)
                 if (response.isSuccessful && response.body()?.success == true) {
                     sessionManager.saveUsername(username)
                     loadAccount()

@@ -1,6 +1,6 @@
 package com.example.al_kutub.utils
 
-import android.util.Log
+import com.example.al_kutub.BuildConfig
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,82 +11,44 @@ import javax.inject.Singleton
 
 @Singleton
 class FcmDebugger @Inject constructor() {
-    
-    private val TAG = "FcmDebugger"
-    
+
+    private val tag = "FcmDebugger"
+
     /**
-     * Debug FCM initialization
+     * Debug FCM initialization (debug builds only).
+     * Never logs full FCM tokens in any build.
      */
     fun debugFcmInitialization() {
+        if (!BuildConfig.DEBUG) return
+
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                Log.d(TAG, "🔥 Starting FCM initialization...")
-                
-                // Get FCM token
+                AppLogger.d(tag, "Starting FCM initialization...")
                 val token = FirebaseMessaging.getInstance().token.await()
-                Log.d(TAG, "✅ FCM Token obtained: $token")
-                Log.d(TAG, "📱 Token length: ${token.length}")
-                
-                // Test token format
-                if (token.startsWith("fcm_") || token.length > 100) {
-                    Log.d(TAG, "✅ Token format looks valid")
-                } else {
-                    Log.w(TAG, "⚠️ Token format might be invalid")
-                }
-                
-                // Log instructions for testing
-                logTestInstructions(token)
-                
+                AppLogger.d(tag, "FCM token obtained (length=${token.length})")
             } catch (e: Exception) {
-                Log.e(TAG, "❌ FCM initialization failed", e)
-                Log.e(TAG, "Error type: ${e::class.java.simpleName}")
-                Log.e(TAG, "Error message: ${e.message}")
+                AppLogger.e(tag, "FCM initialization failed: ${e.message}", e)
             }
         }
     }
-    
+
     /**
-     * Log test instructions
-     */
-    private fun logTestInstructions(token: String) {
-        Log.d(TAG, "🧪 Testing Instructions:")
-        Log.d(TAG, "1. Copy this token: $token")
-        Log.d(TAG, "2. Go to Firebase Console")
-        Log.d(TAG, "3. Cloud Messaging > Send your first message")
-        Log.d(TAG, "4. Paste token in 'FCM registration token'")
-        Log.d(TAG, "5. Send test notification")
-    }
-    
-    /**
-     * Check Firebase configuration
+     * Check Firebase configuration (debug builds only).
      */
     fun checkFirebaseConfig() {
-        Log.d(TAG, "🔍 Checking Firebase configuration...")
-        
+        if (!BuildConfig.DEBUG) return
+
         try {
-            // Check if Firebase is initialized
             val app = com.google.firebase.FirebaseApp.getInstance()
-            Log.d(TAG, "✅ Firebase app name: ${app.name}")
-            Log.d(TAG, "✅ Firebase options: ${app.options}")
-            
-            // Check project ID
+            AppLogger.d(tag, "Firebase app: ${app.name}")
             val projectId = app.options.projectId
             if (projectId != null) {
-                Log.d(TAG, "✅ Project ID: $projectId")
+                AppLogger.d(tag, "Project ID configured")
             } else {
-                Log.w(TAG, "⚠️ Project ID is null")
+                AppLogger.w(tag, "Project ID is null")
             }
-            
-            // Check API key
-            val apiKey = app.options.apiKey
-            if (apiKey.isNotBlank()) {
-                Log.d(TAG, "✅ API Key: ${apiKey.take(20)}...")
-            } else {
-                Log.e(TAG, "❌ API Key is missing or empty")
-            }
-            
         } catch (e: Exception) {
-            Log.e(TAG, "❌ Firebase configuration check failed", e)
+            AppLogger.e(tag, "Firebase configuration check failed", e)
         }
     }
 }

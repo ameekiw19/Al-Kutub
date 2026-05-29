@@ -55,6 +55,37 @@ data class FcmTestResponse(
     val data: FcmTestData? = null
 )
 
+data class FcmIntegrationStatusResponse(
+    @SerializedName("success")
+    val success: Boolean,
+
+    @SerializedName("message")
+    val message: String? = null,
+
+    @SerializedName("data")
+    val data: FcmIntegrationStatusData? = null
+)
+
+data class FcmIntegrationStatusData(
+    @SerializedName("app_url")
+    val appUrl: String? = null,
+
+    @SerializedName("firebase_project_id")
+    val firebaseProjectId: String? = null,
+
+    @SerializedName("firebase_auth_file_exists")
+    val firebaseAuthFileExists: Boolean = false,
+
+    @SerializedName("fcm_ready")
+    val fcmReady: Boolean = false,
+
+    @SerializedName("active_token_count")
+    val activeTokenCount: Int = 0,
+
+    @SerializedName("user_has_active_token")
+    val userHasActiveToken: Boolean = false
+)
+
 data class FcmTestData(
     @SerializedName("fcm_success")
     val fcmSuccess: Boolean? = null,

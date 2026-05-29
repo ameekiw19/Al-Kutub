@@ -137,7 +137,7 @@
                                         <div class="upload-area" id="pdfUploadArea">
                                             <i class="bi bi-file-earmark-pdf fs-1 text-danger mb-2"></i>
                                             <p class="mb-1">Drag & drop PDF file atau klik untuk browse</p>
-                                            <small class="text-muted">Maksimal 10MB</small>
+                                            <small class="text-muted">Maksimal 20MB</small>
                                             <input type="file" name="file_pdf" id="file_pdf" class="d-none" accept="application/pdf" required>
                                         </div>
                                         <div id="pdfPreview" class="file-preview" style="display: none;">
@@ -159,14 +159,17 @@
                                         <div class="upload-area" id="coverUploadArea">
                                             <i class="bi bi-image fs-1 text-primary mb-2"></i>
                                             <p class="mb-1">Drag & drop cover image atau klik untuk browse</p>
-                                            <small class="text-muted">JPG/PNG, Maksimal 2MB</small>
+                                            <small class="text-muted">JPG/PNG, Maksimal 10MB</small>
                                             <input type="file" name="cover" id="cover" class="d-none" accept="image/*" required>
                                         </div>
                                         <div id="coverPreview" class="file-preview" style="display: none;">
+                                            <div class="text-center mb-3">
+                                                <img id="coverThumbnail" src="" alt="Cover Preview" class="img-thumbnail shadow-sm" style="max-height: 180px; object-fit: contain;">
+                                            </div>
                                             <div class="d-flex justify-content-between align-items-center">
-                                                <div>
+                                                <div class="text-truncate me-2">
                                                     <i class="bi bi-image text-primary me-2"></i>
-                                                    <span id="coverFileName"></span>
+                                                    <span id="coverFileName" class="small fw-semibold"></span>
                                                 </div>
                                                 <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeFile('cover')">
                                                     <i class="bi bi-trash"></i>
@@ -243,6 +246,20 @@
                                         <label for="deskripsi">Deskripsi Kitab</label>
                                     </div>
 
+                                    <!-- Progress Bar Container -->
+                                    <div class="progress-container mb-4" id="uploadProgressContainer" style="display: none;">
+                                        <div class="d-flex justify-content-between align-items-center mb-1 small fw-bold text-muted">
+                                            <span><i class="bi bi-cloud-upload-fill text-primary me-1"></i>Mengunggah Kitab...</span>
+                                            <span id="uploadPercentage">0%</span>
+                                        </div>
+                                        <div class="progress" style="height: 12px; border-radius: 6px;">
+                                            <div id="uploadProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-success" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
+                                        </div>
+                                        <div class="d-flex justify-content-between mt-1 small">
+                                            <span id="uploadBytesSpeed" class="text-muted">Menyiapkan berkas...</span>
+                                        </div>
+                                    </div>
+
                                     <!-- Submit Button -->
                                     <div class="d-grid">
                                         <button type="submit" class="btn btn-primary btn-lg btn-submit" id="submitBtn">
@@ -268,25 +285,10 @@
     <!-- Real-time Status Notifications -->
     <div id="statusContainer" class="real-time-status"></div>
 
-    <!-- Success Modal -->
-    <div class="modal fade" id="successModal" tabindex="-1">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-body text-center py-4">
-                    <div class="mb-3">
-                        <i class="bi bi-check-circle-fill text-success" style="font-size: 4rem;"></i>
-                    </div>
-                    <h4 class="mb-2">Kitab Berhasil Ditambahkan!</h4>
-                    <p class="text-muted mb-3" id="successMessage"></p>
-                    <div class="d-flex gap-2 justify-content-center">
-                        <button type="button" class="btn btn-primary" onclick="resetForm()">Tambah Lagi</button>
-                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Tutup</button>
-                    </div>
-                </div>
-            </div>
-        </div>
+    
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         // Global variables
@@ -367,10 +369,36 @@
                 return;
             }
 
+            // Validate size
+            const maxPdfSize = 20 * 1024 * 1024; // 20MB
+            const maxCoverSize = 10 * 1024 * 1024; // 10MB
+
+            if (type === 'pdf' && file.size > maxPdfSize) {
+                showStatus('error', `Ukuran PDF melebihi batas maksimal 20MB (Ukuran file: ${formatFileSize(file.size)})`);
+                e.target.value = '';
+                return;
+            }
+
+            if (type === 'cover' && file.size > maxCoverSize) {
+                showStatus('error', `Ukuran cover image melebihi batas maksimal 10MB (Ukuran file: ${formatFileSize(file.size)})`);
+                e.target.value = '';
+                return;
+            }
+
             // Show preview
             fileName.textContent = file.name + ' (' + formatFileSize(file.size) + ')';
             preview.style.display = 'block';
             uploadArea.style.display = 'none';
+
+            // Show visual image preview for cover image
+            if (type === 'cover') {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const thumbnail = document.getElementById('coverThumbnail');
+                    if (thumbnail) thumbnail.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
 
             showStatus('success', `File ${file.name} berhasil dipilih`);
         }
@@ -384,6 +412,11 @@
             input.value = '';
             preview.style.display = 'none';
             uploadArea.style.display = 'block';
+
+            if (type === 'cover') {
+                const thumbnail = document.getElementById('coverThumbnail');
+                if (thumbnail) thumbnail.src = '';
+            }
         }
 
         // Initialize form
@@ -392,8 +425,8 @@
             form.addEventListener('submit', handleFormSubmit);
         }
 
-        // Handle form submission
-        async function handleFormSubmit(e) {
+        // Handle form submission using XMLHttpRequest for upload progress
+        function handleFormSubmit(e) {
             e.preventDefault();
             
             if (isSubmitting) return;
@@ -403,51 +436,116 @@
             const btnText = submitBtn.querySelector('.btn-text');
             const btnLoading = submitBtn.querySelector('.btn-loading');
 
+            const progressContainer = document.getElementById('uploadProgressContainer');
+            const progressBar = document.getElementById('uploadProgressBar');
+            const progressPercentage = document.getElementById('uploadPercentage');
+            const progressSpeed = document.getElementById('uploadBytesSpeed');
+
             // Validate form
             if (!validateForm()) {
                 isSubmitting = false;
                 return;
             }
 
-            // Show loading state
+            // Show loading and progress state
             submitBtn.classList.add('loading');
             btnText.style.display = 'none';
             btnLoading.style.display = 'inline';
 
+            progressContainer.style.display = 'block';
+            progressBar.style.width = '0%';
+            progressBar.setAttribute('aria-valuenow', 0);
+            progressPercentage.textContent = '0%';
+            progressSpeed.textContent = 'Menyiapkan berkas...';
+
             showStatus('processing', 'Sedang mengupload kitab...');
 
-            try {
-                const formData = new FormData(e.target);
-                
-                const response = await fetch('/api/admin/kitab/store', {
-                    method: 'POST',
-                    body: formData,
-                    headers: {
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || ''
-                    }
-                });
+            const formData = new FormData(e.target);
+            const xhr = new XMLHttpRequest();
+            const startTime = Date.now();
 
-                const result = await response.json();
+            // Track upload progress
+            xhr.upload.addEventListener('progress', function(event) {
+                if (event.lengthComputable) {
+                    const percentComplete = Math.round((event.loaded / event.total) * 100);
+                    progressBar.style.width = percentComplete + '%';
+                    progressBar.setAttribute('aria-valuenow', percentComplete);
+                    progressPercentage.textContent = percentComplete + '%';
 
-                if (result.success) {
-                    showStatus('success', result.message);
-                    showSuccessModal(result);
-                    loadStats(); // Refresh stats
-                } else {
-                    showStatus('error', result.message || 'Gagal menambahkan kitab');
-                    if (result.errors) {
-                        showValidationErrors(result.errors);
-                    }
+                    // Calculate speed and remaining size
+                    const elapsed = (Date.now() - startTime) / 1000; // in seconds
+                    const speed = event.loaded / elapsed; // bytes/sec
+                    const speedText = formatSpeed(speed);
+                    
+                    const uploadedMB = (event.loaded / (1024 * 1024)).toFixed(1);
+                    const totalMB = (event.total / (1024 * 1024)).toFixed(1);
+                    
+                    progressSpeed.textContent = `${uploadedMB} MB dari ${totalMB} MB (${speedText})`;
                 }
-            } catch (error) {
-                console.error('Submission error:', error);
-                showStatus('error', 'Terjadi kesalahan saat mengupload kitab');
-            } finally {
+            });
+
+            // Handle server response
+            xhr.addEventListener('load', function() {
                 isSubmitting = false;
                 submitBtn.classList.remove('loading');
                 btnText.style.display = 'inline';
                 btnLoading.style.display = 'none';
+                progressContainer.style.display = 'none';
+
+                try {
+                    const result = JSON.parse(xhr.responseText);
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        if (result.success) {
+                            showStatus('success', result.message);
+                            showSuccessModal(result);
+                            loadStats(); // Refresh stats
+                        } else {
+                            showStatus('error', result.message || 'Gagal menambahkan kitab');
+                            if (result.errors) {
+                                showValidationErrors(result.errors);
+                            }
+                        }
+                    } else {
+                        showStatus('error', result.message || `Gagal menambahkan kitab (Status: ${xhr.status})`);
+                        if (result.errors) {
+                            showValidationErrors(result.errors);
+                        }
+                    }
+                } catch (error) {
+                    console.error('JSON parse error:', error, xhr.responseText);
+                    showStatus('error', 'Terjadi kesalahan pemrosesan server');
+                }
+            });
+
+            // Handle errors
+            xhr.addEventListener('error', function() {
+                isSubmitting = false;
+                submitBtn.classList.remove('loading');
+                btnText.style.display = 'inline';
+                btnLoading.style.display = 'none';
+                progressContainer.style.display = 'none';
+                showStatus('error', 'Koneksi terputus saat mengupload kitab');
+            });
+
+            // Send request
+            xhr.open('POST', '/api/admin/kitab/store');
+            
+            // Add CSRF Token header
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+            if (csrfToken) {
+                xhr.setRequestHeader('X-CSRF-TOKEN', csrfToken);
             }
+            
+            xhr.send(formData);
+        }
+
+        // Helper function to format transfer speed
+        function formatSpeed(bytesPerSecond) {
+            if (bytesPerSecond === 0) return '0 B/s';
+            const k = 1024;
+            const sizes = ['B/s', 'KB/s', 'MB/s'];
+            const i = Math.floor(Math.log(bytesPerSecond) / Math.log(k));
+            return parseFloat((bytesPerSecond / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
         }
 
         // Validate form
@@ -484,11 +582,21 @@
 
         // Show success modal
         function showSuccessModal(result) {
-            const modal = new bootstrap.Modal(document.getElementById('successModal'));
-            const message = document.getElementById('successMessage');
-            
-            message.textContent = `${result.kitab.judul} oleh ${result.kitab.penulis} telah berhasil ditambahkan ke database.`;
-            modal.show();
+            Swal.fire({
+                icon: 'success',
+                title: '<i class="bi bi-check-circle-fill text-success me-2"></i> Kitab Berhasil Ditambahkan!',
+                html: `<p class="mb-2">${result.kitab.judul} oleh ${result.kitab.penulis} telah berhasil ditambahkan ke database.</p>`,
+                showCancelButton: true,
+                confirmButtonText: '<i class="bi bi-plus-lg me-1"></i> Tambah Kitab Lagi',
+                cancelButtonText: 'Selesai',
+                confirmButtonColor: '#198754',
+                cancelButtonColor: '#6c757d',
+                reverseButtons: true
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    resetForm();
+                }
+            });
         }
 
         // Reset form
@@ -499,10 +607,6 @@
             // Reset file previews
             removeFile('pdf');
             removeFile('cover');
-            
-            // Hide modal
-            const modal = bootstrap.Modal.getInstance(document.getElementById('successModal'));
-            modal.hide();
             
             showStatus('success', 'Form telah direset, siap untuk input baru');
         }

@@ -5,25 +5,20 @@ import com.example.al_kutub.api.ApiService
 import com.example.al_kutub.data.dao.ReadingProgressDao
 import com.example.al_kutub.data.local.dao.CachedBookmarkDao
 import com.example.al_kutub.data.local.dao.CachedHistoryDao
-import com.example.al_kutub.data.local.dao.CachedReadingNoteDao
 import com.example.al_kutub.data.local.dao.PageBookmarkDao
 import com.example.al_kutub.data.local.dao.SyncOperationDao
 import com.example.al_kutub.data.local.entity.CachedBookmarkEntity
 import com.example.al_kutub.data.local.entity.CachedHistoryEntity
 import com.example.al_kutub.data.local.entity.PageBookmarkEntity
-import com.example.al_kutub.data.local.entity.CachedReadingNoteEntity
 import com.example.al_kutub.data.local.entity.SyncOperationEntity
 import com.example.al_kutub.model.BookmarkItem
-import com.example.al_kutub.model.CreateReadingNoteRequest
 import com.example.al_kutub.model.DomainSyncState
 import com.example.al_kutub.model.HistoryItemData
 import com.example.al_kutub.model.Kitab
 import com.example.al_kutub.model.KitabData
-import com.example.al_kutub.model.ReadingNoteData
 import com.example.al_kutub.model.SyncDomain
 import com.example.al_kutub.model.SyncOperationUiState
 import com.example.al_kutub.model.SyncSummary
-import com.example.al_kutub.model.UpdateReadingNoteRequest
 import com.example.al_kutub.model.ReadingProgress
 import com.example.al_kutub.utils.SessionManager
 import com.google.gson.Gson
@@ -47,7 +42,6 @@ class OfflineSyncRepository @Inject constructor(
     private val syncOperationDao: SyncOperationDao,
     private val cachedBookmarkDao: CachedBookmarkDao,
     private val cachedHistoryDao: CachedHistoryDao,
-    private val cachedReadingNoteDao: CachedReadingNoteDao,
     private val pageBookmarkDao: PageBookmarkDao,
     private val readingProgressDao: ReadingProgressDao,
     private val gson: Gson
@@ -67,9 +61,6 @@ class OfflineSyncRepository @Inject constructor(
         const val OP_HISTORY_CLEAR_ALL = "history_clear_all"
         const val OP_PAGE_MARKER_UPSERT = "page_marker_upsert"
         const val OP_PAGE_MARKER_DELETE = "page_marker_delete"
-        const val OP_NOTE_CREATE = "note_create"
-        const val OP_NOTE_UPDATE = "note_update"
-        const val OP_NOTE_DELETE = "note_delete"
     }
 
     suspend fun refreshSummary() {
@@ -81,12 +72,10 @@ class OfflineSyncRepository @Inject constructor(
         val bookmark = buildDomainState(userId, SyncDomain.BOOKMARK)
         val history = buildDomainState(userId, SyncDomain.HISTORY)
         val pageMarker = buildDomainState(userId, SyncDomain.PAGE_MARKER)
-        val notes = buildDomainState(userId, SyncDomain.NOTES)
         _syncSummary.value = _syncSummary.value.copy(
             bookmark = bookmark,
             history = history,
-            pageMarker = pageMarker,
-            notes = notes
+            pageMarker = pageMarker
         )
     }
 
@@ -216,44 +205,6 @@ class OfflineSyncRepository @Inject constructor(
         )
     }
 
-    suspend fun enqueueReadingNoteCreate(request: CreateReadingNoteRequest): String {
-        val clientRequestId = request.clientRequestId ?: UUID.randomUUID().toString().replace("-", "").take(16)
-        val clientUpdatedAt = request.clientUpdatedAt ?: Instant.now().toString()
-        enqueue(
-            domain = SyncDomain.NOTES,
-            operationType = OP_NOTE_CREATE,
-            payload = request.copy(
-                clientRequestId = clientRequestId,
-                clientUpdatedAt = clientUpdatedAt
-            ),
-            clientRequestId = clientRequestId
-        )
-        return clientRequestId
-    }
-
-    suspend fun enqueueReadingNoteUpdate(noteId: Int, request: UpdateReadingNoteRequest) {
-        enqueue(
-            domain = SyncDomain.NOTES,
-            operationType = OP_NOTE_UPDATE,
-            payload = mapOf(
-                "note_id" to noteId,
-                "note_content" to request.noteContent,
-                "page_number" to request.pageNumber,
-                "highlighted_text" to request.highlightedText,
-                "note_color" to request.noteColor,
-                "is_private" to request.isPrivate,
-                "client_updated_at" to (request.clientUpdatedAt ?: Instant.now().toString())
-            )
-        )
-    }
-
-    suspend fun enqueueReadingNoteDelete(noteId: Int) {
-        enqueue(
-            domain = SyncDomain.NOTES,
-            operationType = OP_NOTE_DELETE,
-            payload = mapOf("note_id" to noteId)
-        )
-    }
 
     suspend fun processQueue(): Result<Unit> {
         if (!syncMutex.tryLock()) {
@@ -466,140 +417,10 @@ class OfflineSyncRepository @Inject constructor(
         }
     }
 
-    suspend fun cacheReadingNotes(items: List<ReadingNoteData>) {
-        val userId = currentUserId()
-        if (userId <= 0) return
-        val pendingCreateOps = syncOperationDao.getActiveByDomainAndType(
-            userId = userId,
-            domain = SyncDomain.NOTES.key,
-            operationType = OP_NOTE_CREATE
-        )
-        val pendingUpdateOps = syncOperationDao.getActiveByDomainAndType(
-            userId = userId,
-            domain = SyncDomain.NOTES.key,
-            operationType = OP_NOTE_UPDATE
-        )
-        val pendingDeleteOps = syncOperationDao.getActiveByDomainAndType(
-            userId = userId,
-            domain = SyncDomain.NOTES.key,
-            operationType = OP_NOTE_DELETE
-        )
-        val pendingCreateClientRequestIds = pendingCreateOps
-            .mapNotNull { it.clientRequestId?.takeIf { requestId -> requestId.isNotBlank() } }
-            .toSet()
-        val pendingUpdateNoteIds = parsePendingNoteIds(pendingUpdateOps)
-        val pendingDeleteNoteIds = parsePendingNoteIds(pendingDeleteOps)
-
-        val existingLocal = cachedReadingNoteDao.getForUser(userId)
-        val remoteEntities = items
-            .map {
-                val remoteUpdatedAtMillis = parseIsoToMillis(it.updatedAt) ?: System.currentTimeMillis()
-                CachedReadingNoteEntity(
-                    userId = userId,
-                    noteId = it.id,
-                    kitabId = it.kitabId,
-                    kitabTitle = it.kitab?.judul,
-                    noteContent = it.noteContent,
-                    pageNumber = it.pageNumber,
-                    highlightedText = it.highlightedText,
-                    noteColor = it.noteColor,
-                    isPrivate = it.isPrivate,
-                    createdAt = it.createdAt,
-                    remoteUpdatedAt = it.updatedAt,
-                    clientRequestId = it.clientRequestId,
-                    updatedAt = remoteUpdatedAtMillis
-                )
-            }
-            .filter { remote -> remote.noteId !in pendingDeleteNoteIds }
-
-        val mergedByNoteId = linkedMapOf<Int, CachedReadingNoteEntity>()
-        remoteEntities.forEach { entity ->
-            mergedByNoteId[entity.noteId] = entity
-        }
-
-        existingLocal.forEach { local ->
-            val localClientRequestId = local.clientRequestId?.takeIf { it.isNotBlank() }
-            when {
-                local.noteId in pendingDeleteNoteIds -> Unit
-                local.noteId in pendingUpdateNoteIds -> {
-                    mergedByNoteId[local.noteId] = local
-                }
-                localClientRequestId != null && localClientRequestId in pendingCreateClientRequestIds -> {
-                    val synced = remoteEntities.any { it.clientRequestId == localClientRequestId }
-                    if (!synced) {
-                        mergedByNoteId[local.noteId] = local
-                    }
-                }
-            }
-        }
-
-        val merged = mergedByNoteId.values.sortedByDescending { entity -> entity.updatedAt }
-        cachedReadingNoteDao.clearForUser(userId)
-        if (merged.isNotEmpty()) {
-            cachedReadingNoteDao.upsertAll(merged)
-        }
-    }
-
-    suspend fun getCachedReadingNotes(): List<ReadingNoteData> {
-        val userId = currentUserId()
-        if (userId <= 0) return emptyList()
-        return cachedReadingNoteDao.getForUser(userId).map {
-            ReadingNoteData(
-                id = it.noteId,
-                userId = userId,
-                kitabId = it.kitabId,
-                noteContent = it.noteContent,
-                pageNumber = it.pageNumber,
-                highlightedText = it.highlightedText,
-                noteColor = it.noteColor,
-                isPrivate = it.isPrivate,
-                createdAt = it.createdAt,
-                updatedAt = it.remoteUpdatedAt,
-                clientRequestId = it.clientRequestId,
-                kitab = it.kitabTitle?.let { title ->
-                    com.example.al_kutub.model.KitabNoteData(id = it.kitabId, judul = title)
-                },
-                user = null
-            )
-        }
-    }
-
-    suspend fun cacheLocalPendingReadingNote(
-        kitabId: Int,
-        kitabTitle: String?,
-        noteContent: String,
-        pageNumber: Int?,
-        highlightedText: String?,
-        noteColor: String,
-        isPrivate: Boolean,
-        clientRequestId: String
-    ) {
-        val userId = currentUserId()
-        if (userId <= 0) return
-        val localId = -(System.currentTimeMillis() % Int.MAX_VALUE).toInt()
-        val nowIso = java.time.Instant.now().toString()
-        cachedReadingNoteDao.upsert(
-            CachedReadingNoteEntity(
-                userId = userId,
-                noteId = localId,
-                kitabId = kitabId,
-                kitabTitle = kitabTitle,
-                noteContent = noteContent,
-                pageNumber = pageNumber,
-                highlightedText = highlightedText,
-                noteColor = noteColor,
-                isPrivate = isPrivate,
-                createdAt = nowIso,
-                remoteUpdatedAt = nowIso,
-                clientRequestId = clientRequestId
-            )
-        )
-    }
 
     suspend fun clearLocalCaches() {
         cachedBookmarkDao.clearAll()
         cachedHistoryDao.clearAll()
-        cachedReadingNoteDao.clearAll()
     }
 
     private suspend fun enqueue(
@@ -743,42 +564,6 @@ class OfflineSyncRepository @Inject constructor(
                     throw buildException("page marker delete", response.code(), response.message())
                 }
             }
-
-            OP_NOTE_CREATE -> {
-                val request = gson.fromJson(operation.payloadJson, CreateReadingNoteRequest::class.java)
-                val response = apiService.createReadingNote(request, authHeader)
-                if (!response.isSuccessful || response.body()?.success != true) {
-                    throw buildException("note create", response.code(), response.message())
-                }
-            }
-
-            OP_NOTE_UPDATE -> {
-                val payload = parsePayloadMap(operation.payloadJson)
-                val noteId = payload["note_id"].asInt()
-                val response = apiService.updateReadingNote(
-                    noteId = noteId,
-                    request = UpdateReadingNoteRequest(
-                        noteContent = payload["note_content"].asStringOrEmpty(),
-                        pageNumber = payload["page_number"].asIntOrNull(),
-                        highlightedText = payload["highlighted_text"].asStringOrNull(),
-                        noteColor = payload["note_color"].asStringOrEmpty(default = "#FFFF00"),
-                        isPrivate = payload["is_private"].asBoolean(default = true),
-                        clientUpdatedAt = payload["client_updated_at"].asStringOrNull()
-                    ),
-                    authorization = authHeader
-                )
-                if (!response.isSuccessful || response.body()?.success != true) {
-                    throw buildException("note update", response.code(), response.message())
-                }
-            }
-
-            OP_NOTE_DELETE -> {
-                val noteId = parseIntFromPayload(operation.payloadJson, "note_id")
-                val response = apiService.deleteReadingNote(noteId, authHeader)
-                if (!response.isSuccessful || response.body()?.success != true) {
-                    throw buildException("note delete", response.code(), response.message())
-                }
-            }
         }
     }
 
@@ -789,7 +574,6 @@ class OfflineSyncRepository @Inject constructor(
         syncBookmarksFromRemote(authHeader)
         syncHistoriesFromRemote(authHeader, userId)
         syncPageMarkersFromRemote(authHeader, userId)
-        syncReadingNotesFromRemote(authHeader)
     }
 
     private suspend fun syncBookmarksFromRemote(authHeader: String) {
@@ -876,20 +660,6 @@ class OfflineSyncRepository @Inject constructor(
             }
     }
 
-    private suspend fun syncReadingNotesFromRemote(authHeader: String) {
-        val response = apiService.getReadingNotes(
-            kitabId = null,
-            authorization = authHeader
-        )
-        if (response.code() == 401) {
-            throw IllegalStateException("AUTH_401: reading notes pull unauthorized")
-        }
-        val body = response.body()
-        if (!response.isSuccessful || body?.success != true) return
-
-        val notes = runCatching { body.data.notes }.getOrDefault(emptyList())
-        cacheReadingNotes(notes)
-    }
 
     private suspend fun applyRemoteHistoryToLocalProgress(userId: Int, history: HistoryItemData) {
         val kitabId = history.kitab_id

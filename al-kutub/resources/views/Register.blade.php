@@ -4,10 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Daftar - Al-Kutub</title>
-    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/static/images/logo/favicon.svg') }}" media="(prefers-color-scheme: light)">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/static/images/logo/favicon-dark.svg') }}" media="(prefers-color-scheme: dark)">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('assets/static/images/logo/favicon.svg') }}">
     <link rel="icon" type="image/png" href="{{ asset('assets/static/images/logo/favicon.png') }}">
-    <link rel="icon" type="image/png" href="{{ asset('assets/static/images/logo/favicon-dark.png') }}" media="(prefers-color-scheme: dark)">
     <link rel="apple-touch-icon" sizes="192x192" href="{{ asset('assets/static/images/logo/favicon-192.png') }}">
     <meta name="theme-color" content="#1B5E3B">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -130,32 +128,7 @@
             to { opacity: 1; }
         }
 
-        @media (prefers-color-scheme: dark) {
-            .auth-preloader {
-                background: #101611;
-            }
 
-            .auth-preloader-surface::before {
-                opacity: 1;
-            }
-
-            .auth-preloader-logo-light {
-                display: none;
-            }
-
-            .auth-preloader-logo-dark {
-                display: block;
-            }
-
-            .auth-preloader-logo {
-                filter: drop-shadow(0 10px 28px rgba(0, 0, 0, 0.24));
-            }
-
-            .auth-preloader-spinner {
-                border-color: rgba(126, 217, 87, 0.24);
-                border-top-color: #7ed957;
-            }
-        }
 
         /* Android Header */
         .header-container {
@@ -496,7 +469,25 @@
         </div>
         @endif
 
-        <form action="{{ route('register.action') }}" method="POST">
+        @if(session('success_registration'))
+        <div style="text-align: center; padding: 20px 10px;">
+            <div style="width: 80px; height: 80px; background: var(--android-success-bg); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">
+                <i class="fas fa-envelope-open-text" style="font-size: 36px; color: var(--android-success-text);"></i>
+            </div>
+            <h2 style="font-size: 22px; color: var(--android-text-primary); margin-bottom: 10px; font-weight: 700;">Cek Email Anda!</h2>
+            <p style="color: var(--android-text-muted); font-size: 14px; line-height: 1.6; margin-bottom: 20px;">
+                {{ session('success_registration') }}
+            </p>
+            <div style="background: #FFF8E1; border: 1px solid #FFE082; padding: 15px; border-radius: 12px; margin-bottom: 25px; text-align: left;">
+                <p style="font-size: 13px; color: #8D6E63; margin: 0; line-height: 1.5;">
+                    <i class="fas fa-info-circle" style="color: #FFB300; margin-right: 5px;"></i>
+                    <strong>Penting:</strong> Jika email belum masuk, mohon tunggu beberapa saat atau periksa folder <strong>Spam</strong> Anda.
+                </p>
+            </div>
+            <a href="{{ route('login') }}" class="btn-submit" style="text-decoration: none;">Menuju Halaman Login</a>
+        </div>
+        @else
+        <form action="{{ route('register.action') }}" method="POST" id="registerForm">
             @csrf
             
             <div class="form-grid">
@@ -550,6 +541,11 @@
             <button type="submit" class="btn-submit">
                 Daftar Sekarang
             </button>
+            
+            <a href="{{ route('google.login') }}" class="btn-submit" style="background: white; color: #444; border: 1px solid #ddd; margin-top: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+                <img src="https://developers.google.com/identity/images/g-logo.png" alt="Google" style="width: 20px; height: 20px;">
+                Daftar dengan Google
+            </a>
 
             <div class="divider">atau</div>
 
@@ -557,6 +553,7 @@
                 Sudah punya akun? <a href="{{ route('login') }}">Masuk Disini</a>
             </div>
         </form>
+        @endif
     </div>
 
     <!-- Bismillah Footer Section -->
@@ -589,6 +586,15 @@
                 } else {
                     counter.style.color = 'var(--android-text-muted)';
                 }
+            });
+        }
+
+        // Form submission handler
+        const registerForm = document.getElementById('registerForm');
+        if(registerForm){
+            registerForm.addEventListener('submit', function(e) {
+                console.log('Form submitting...');
+                // Let the form submit normally
             });
         }
     </script>

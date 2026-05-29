@@ -28,6 +28,9 @@ data class Comment(
     @SerializedName(value = "user", alternate = ["user_data", "users"])
     val user: CommentUser? = null,
 
+    @SerializedName("profile_picture")
+    val profilePicture: String? = null,
+
     @SerializedName(value = "user_rating", alternate = ["rating"])
     val rating: Int = 0
 ) {

@@ -14,58 +14,21 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
+use Tests\Feature\Concerns\ApiSchemaSetup;
 
 class EmailVerificationAndPasswordResetApiTest extends TestCase
 {
+    use ApiSchemaSetup;
     protected function setUp(): void
     {
         parent::setUp();
 
-        if (!in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
-            $this->markTestSkipped('pdo_sqlite extension is not available in this environment.');
-        }
+        $this->useSqliteMemoryOrSkip();
+        $this->resetTables(['personal_access_tokens', 'password_resets', 'users']);
 
-        config([
-            'database.default' => 'sqlite',
-            'database.connections.sqlite.database' => ':memory:',
-        ]);
-
-        DB::purge('sqlite');
-        DB::reconnect('sqlite');
-
-        Schema::dropIfExists('personal_access_tokens');
-        Schema::dropIfExists('password_resets');
-        Schema::dropIfExists('users');
-
-        Schema::create('users', function (Blueprint $table) {
-            $table->id();
-            $table->string('username')->unique();
-            $table->string('email')->unique();
-            $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
-            $table->string('role')->default('user');
-            $table->text('deskripsi')->nullable();
-            $table->string('phone')->nullable();
-            $table->rememberToken();
-            $table->timestamps();
-        });
-
-        Schema::create('password_resets', function (Blueprint $table) {
-            $table->string('email')->index();
-            $table->string('token');
-            $table->timestamp('created_at')->nullable();
-        });
-
-        Schema::create('personal_access_tokens', function (Blueprint $table) {
-            $table->id();
-            $table->morphs('tokenable');
-            $table->string('name');
-            $table->string('token', 64)->unique();
-            $table->text('abilities')->nullable();
-            $table->timestamp('last_used_at')->nullable();
-            $table->timestamp('expires_at')->nullable();
-            $table->timestamps();
-        });
+        $this->createUsersTable();
+        $this->createPasswordResetsTable();
+        $this->createPersonalAccessTokensTable();
     }
 
     public function test_register_creates_unverified_user_and_triggers_verification_notification()

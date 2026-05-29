@@ -29,11 +29,38 @@ class ApiReadingNoteController extends Controller
             }
             
             $notes = $query->paginate(20);
-            
+
+            // Add null safety to notes items
+            $notesItems = collect($notes->items())->map(function($note) {
+                return [
+                    'id' => (int) ($note->id ?? 0),
+                    'user_id' => (int) ($note->user_id ?? 0),
+                    'kitab_id' => (int) ($note->kitab_id ?? 0),
+                    'note_content' => (string) ($note->note_content ?? ''),
+                    'page_number' => (int) ($note->page_number ?? 0),
+                    'highlighted_text' => (string) ($note->highlighted_text ?? ''),
+                    'note_color' => (string) ($note->note_color ?? '#FFFF00'),
+                    'is_private' => (bool) ($note->is_private ?? true),
+                    'created_at' => $note->created_at ? (string) $note->created_at->toIso8601String() : '',
+                    'updated_at' => $note->updated_at ? (string) $note->updated_at->toIso8601String() : '',
+                    'kitab' => $note->kitab ? [
+                        'id_kitab' => (int) ($note->kitab->id_kitab ?? 0),
+                        'judul' => (string) ($note->kitab->judul ?? ''),
+                        'cover' => ($note->kitab->cover && $note->kitab->cover !== '') ? (string) url('cover/' . $note->kitab->cover) : '',
+                    ] : []
+                ];
+            });
+
             return response()->json([
                 'success' => true,
                 'message' => 'Reading notes retrieved successfully',
-                'data' => $notes
+                'data' => [
+                    'data' => $notesItems,
+                    'current_page' => $notes->currentPage(),
+                    'last_page' => $notes->lastPage(),
+                    'per_page' => $notes->perPage(),
+                    'total' => $notes->total(),
+                ]
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -85,7 +112,22 @@ class ApiReadingNoteController extends Controller
                     return response()->json([
                         'success' => true,
                         'message' => 'Catatan sudah tersimpan sebelumnya',
-                        'data' => $existing
+                        'data' => [
+                            'id' => $existing->id ?? 0,
+                            'user_id' => $existing->user_id ?? 0,
+                            'kitab_id' => $existing->kitab_id ?? 0,
+                            'note_content' => $existing->note_content ?? '',
+                            'page_number' => $existing->page_number ?? 0,
+                            'highlighted_text' => $existing->highlighted_text ?? '',
+                            'note_color' => $existing->note_color ?? '#FFFF00',
+                            'is_private' => $existing->is_private ?? true,
+                            'created_at' => $existing->created_at ? $existing->created_at->toIso8601String() : '',
+                            'updated_at' => $existing->updated_at ? $existing->updated_at->toIso8601String() : '',
+                            'kitab' => $existing->kitab ? [
+                                'id_kitab' => $existing->kitab->id_kitab ?? 0,
+                                'judul' => $existing->kitab->judul ?? '',
+                            ] : []
+                        ]
                     ], 200);
                 }
             }
@@ -115,7 +157,22 @@ class ApiReadingNoteController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Catatan berhasil dibuat',
-                'data' => $note
+                'data' => [
+                    'id' => $note->id ?? 0,
+                    'user_id' => $note->user_id ?? 0,
+                    'kitab_id' => $note->kitab_id ?? 0,
+                    'note_content' => $note->note_content ?? '',
+                    'page_number' => $note->page_number ?? 0,
+                    'highlighted_text' => $note->highlighted_text ?? '',
+                    'note_color' => $note->note_color ?? '#FFFF00',
+                    'is_private' => $note->is_private ?? true,
+                    'created_at' => $note->created_at ? $note->created_at->toIso8601String() : '',
+                    'updated_at' => $note->updated_at ? $note->updated_at->toIso8601String() : '',
+                    'kitab' => $note->kitab ? [
+                        'id_kitab' => $note->kitab->id_kitab ?? 0,
+                        'judul' => $note->kitab->judul ?? '',
+                    ] : []
+                ]
             ], 201);
         } catch (\Exception $e) {
             return response()->json([
@@ -146,7 +203,26 @@ class ApiReadingNoteController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Reading note retrieved successfully',
-                'data' => $readingNote
+                'data' => [
+                    'id' => $readingNote->id ?? 0,
+                    'user_id' => $readingNote->user_id ?? 0,
+                    'kitab_id' => $readingNote->kitab_id ?? 0,
+                    'note_content' => $readingNote->note_content ?? '',
+                    'page_number' => $readingNote->page_number ?? 0,
+                    'highlighted_text' => $readingNote->highlighted_text ?? '',
+                    'note_color' => $readingNote->note_color ?? '#FFFF00',
+                    'is_private' => $readingNote->is_private ?? true,
+                    'created_at' => $readingNote->created_at ? $readingNote->created_at->toIso8601String() : '',
+                    'updated_at' => $readingNote->updated_at ? $readingNote->updated_at->toIso8601String() : '',
+                    'user' => $readingNote->user ? [
+                        'id' => $readingNote->user->id ?? 0,
+                        'username' => $readingNote->user->username ?? '',
+                    ] : [],
+                    'kitab' => $readingNote->kitab ? [
+                        'id_kitab' => $readingNote->kitab->id_kitab ?? 0,
+                        'judul' => $readingNote->kitab->judul ?? '',
+                    ] : []
+                ]
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -202,7 +278,22 @@ class ApiReadingNoteController extends Controller
                 return response()->json([
                     'success' => true,
                     'message' => 'Snapshot catatan lama diabaikan, data terbaru dipertahankan',
-                    'data' => $readingNote
+                    'data' => [
+                        'id' => $readingNote->id ?? 0,
+                        'user_id' => $readingNote->user_id ?? 0,
+                        'kitab_id' => $readingNote->kitab_id ?? 0,
+                        'note_content' => $readingNote->note_content ?? '',
+                        'page_number' => $readingNote->page_number ?? 0,
+                        'highlighted_text' => $readingNote->highlighted_text ?? '',
+                        'note_color' => $readingNote->note_color ?? '#FFFF00',
+                        'is_private' => $readingNote->is_private ?? true,
+                        'created_at' => $readingNote->created_at ? $readingNote->created_at->toIso8601String() : '',
+                        'updated_at' => $readingNote->updated_at ? $readingNote->updated_at->toIso8601String() : '',
+                        'kitab' => $readingNote->kitab ? [
+                            'id_kitab' => $readingNote->kitab->id_kitab ?? 0,
+                            'judul' => $readingNote->kitab->judul ?? '',
+                        ] : []
+                    ]
                 ], 200);
             }
 
@@ -223,7 +314,22 @@ class ApiReadingNoteController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Catatan berhasil diperbarui',
-                'data' => $readingNote
+                'data' => [
+                    'id' => $readingNote->id ?? 0,
+                    'user_id' => $readingNote->user_id ?? 0,
+                    'kitab_id' => $readingNote->kitab_id ?? 0,
+                    'note_content' => $readingNote->note_content ?? '',
+                    'page_number' => $readingNote->page_number ?? 0,
+                    'highlighted_text' => $readingNote->highlighted_text ?? '',
+                    'note_color' => $readingNote->note_color ?? '#FFFF00',
+                    'is_private' => $readingNote->is_private ?? true,
+                    'created_at' => $readingNote->created_at ? $readingNote->created_at->toIso8601String() : '',
+                    'updated_at' => $readingNote->updated_at ? $readingNote->updated_at->toIso8601String() : '',
+                    'kitab' => $readingNote->kitab ? [
+                        'id_kitab' => $readingNote->kitab->id_kitab ?? 0,
+                        'judul' => $readingNote->kitab->judul ?? '',
+                    ] : []
+                ]
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -282,15 +388,21 @@ class ApiReadingNoteController extends Controller
                 ->groupBy('kitab.id_kitab', 'kitab.judul')
                 ->orderBy('note_count', 'desc')
                 ->limit(5)
-                ->get();
+                ->get()
+                ->map(function($item) {
+                    return [
+                        'judul' => $item->judul ?? '',
+                        'note_count' => (int) ($item->note_count ?? 0)
+                    ];
+                });
 
             return response()->json([
                 'success' => true,
                 'message' => 'Reading notes statistics retrieved successfully',
                 'data' => [
-                    'total_notes' => $totalNotes,
-                    'public_notes' => $publicNotes,
-                    'private_notes' => $privateNotes,
+                    'total_notes' => $totalNotes ?? 0,
+                    'public_notes' => $publicNotes ?? 0,
+                    'private_notes' => $privateNotes ?? 0,
                     'notes_per_kitab' => $notesPerKitab
                 ]
             ]);

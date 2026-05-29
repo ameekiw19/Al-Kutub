@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use App\Models\Kitab;
 use App\Models\Comment;
 use App\Models\Bookmark;
@@ -10,6 +11,9 @@ use App\Models\Rating;
 use Illuminate\Support\Facades\Auth;
 use App\Models\DownloadedKitab;
 use App\Models\History;
+use App\Models\User;
+use App\Models\CategoryKatalog;
+use App\Models\Discussion;
 use App\Services\KitabTranscriptService;
 
 class UserController extends Controller
@@ -17,6 +21,10 @@ class UserController extends Controller
     // 🏠 Halaman Home User
    public function HomeUser(Request $request)
     {
+        if ($request->filled('search')) {
+            return redirect()->route('search.kitab', ['search' => trim((string) $request->input('search'))]);
+        }
+
         $search = $request->input('search');
         $kategoriFilter = $request->input('kategori');
         $penulisFilter = $request->input('penulis');
@@ -148,13 +156,73 @@ class UserController extends Controller
                 ->get();
         }
 
+        // 📊 Statistik Dashboard (Pindahkan dari Blade ke Controller)
+        $totalBooks = Kitab::count();
+        try {
+            $totalCategories = CategoryKatalog::where('is_active', true)->count();
+            if ($totalCategories === 0) {
+                $totalCategories = Kitab::whereNotNull('kategori')->where('kategori', '!=', '')->distinct()->count('kategori');
+            }
+        } catch (\Throwable $e) {
+            $totalCategories = Kitab::whereNotNull('kategori')->where('kategori', '!=', '')->distinct()->count('kategori');
+        }
+        // Gunakan total views sebagai "Pembaca" agar sesuai dengan tampilan 4K di screenshot
+        $totalReaders = Kitab::sum('views') ?: 0;
+
+        // ⭐ Kitab Favorit (Minimal 6 user sudah selesai baca 98% - 100%)
+        // Logika: Kitab yang paling banyak diselesaikan oleh komunitas
+        $kitabFavoritIds = History::select('kitab_id')
+            ->where('total_pages', '>', 0)
+            ->whereRaw('(current_page * 100.0 / total_pages) >= 98')
+            ->groupBy('kitab_id')
+            ->havingRaw('COUNT(DISTINCT user_id) >= 6')
+            ->pluck('kitab_id');
+
+        $kitabFavorit = Kitab::whereIn('id_kitab', $kitabFavoritIds)
+            ->take(10)
+            ->get();
+
+        // 🌟 Kitab Unggulan (Minimal beberapa user telah membaca sampai 98% - 100%)
+        // Logika: Kitab yang paling banyak diselesaikan (98% - 100%) oleh komunitas
+        $featuredId = History::select('kitab_id')
+            ->where('total_pages', '>', 0)
+            ->whereRaw('(current_page * 100.0 / total_pages) >= 98')
+            ->groupBy('kitab_id')
+            ->orderByRaw('COUNT(DISTINCT user_id) DESC')
+            ->value('kitab_id');
+
+        $featuredKitab = null;
+        if ($featuredId) {
+            $featuredKitab = Kitab::find($featuredId);
+        }
+
+        // Fallback jika tidak ada kitab yang diselesaikan oleh user, ambil yang paling populer (views terbanyak)
+        if (!$featuredKitab) {
+            $featuredKitab = Kitab::published()->orderByDesc('views')->first();
+            if (!$featuredKitab) {
+                $featuredKitab = Kitab::orderByDesc('views')->first();
+            }
+        }
+
+        if ($request->ajax() || $request->has('ajax')) {
+            return response()->json([
+                'html' => view('partials.kitab_list', compact('kitab', 'bookmarkedIds'))->render(),
+                'pagination' => $kitab->links()->render(),
+            ]);
+        }
+
         return view('HomeUser', compact(
             'kitab',
             'populer',
             'bookmarkedIds',
             'kategoriFilter',
             'history',
-            'rekomendasi'
+            'rekomendasi',
+            'totalBooks',
+            'totalCategories',
+            'totalReaders',
+            'kitabFavorit',
+            'featuredKitab'
         ));
     }
 
@@ -166,7 +234,15 @@ class UserController extends Controller
         $results = Kitab::where('judul', 'like', "%{$search}%")
             ->orWhere('penulis', 'like', "%{$search}%")
             ->take(5)
-            ->get(['id_kitab', 'judul', 'penulis', 'cover']);
+            ->get(['id_kitab', 'judul', 'penulis', 'cover'])
+            ->map(function ($item) {
+                return [
+                    'id_kitab' => (int) ($item->id_kitab ?? 0),
+                    'judul' => (string) ($item->judul ?? ''),
+                    'penulis' => (string) ($item->penulis ?? ''),
+                    'cover' => ($item->cover && $item->cover !== '') ? (string) url('cover/' . $item->cover) : ''
+                ];
+            });
 
         return response()->json($results);
     }
@@ -226,8 +302,9 @@ class UserController extends Controller
         }
 
         // ✨ Simpan ke history bacaan
+        $readingProgress = null;
         if ($user_id) {
-            \App\Models\History::updateOrCreate(
+            $readingProgress = \App\Models\History::updateOrCreate(
                 [
                     'user_id' => $user_id,
                     'kitab_id' => $id_kitab
@@ -274,9 +351,112 @@ class UserController extends Controller
         $ratingsCount = $kitab->ratingsCount();
         $transcriptPayload = $transcriptService->buildPayload($kitab);
 
-        return view('ViewKitab', compact('kitab', 'related', 'komentar', 'isBookmarked', 'userRating', 'averageRating', 'ratingsCount', 'transcriptPayload'));
+        $discussions = \App\Models\Discussion::where('id_kitab', $id_kitab)
+            ->with(['user', 'replies.user'])
+            ->orderBy('is_pinned', 'desc')
+            ->latest()
+            ->get();
+
+        return view('ViewKitab', compact('kitab', 'related', 'komentar', 'isBookmarked', 'userRating', 'averageRating', 'ratingsCount', 'transcriptPayload', 'readingProgress', 'discussions'));
     }
 
+    /**
+     * Halaman khusus Halaqah diskusi per kitab (UI chat).
+     */
+    public function halaqah(Request $request, $id_kitab)
+    {
+        $kitab = Kitab::findOrFail($id_kitab);
+
+        $discussions = Discussion::where('id_kitab', $id_kitab)
+            ->with(['user', 'replies.user'])
+            ->orderBy('is_pinned', 'desc')
+            ->latest()
+            ->get();
+
+        $activeId = $request->query('t');
+        if ($activeId && !$discussions->contains('id_discussion', (int) $activeId)) {
+            $activeId = null;
+        }
+        if (!$activeId && $discussions->isNotEmpty()) {
+            $activeId = $discussions->first()->id_discussion;
+        }
+
+        $activeDiscussion = $activeId
+            ? $discussions->firstWhere('id_discussion', (int) $activeId)
+            : null;
+
+        return view('HalaqahKitab', compact('kitab', 'discussions', 'activeDiscussion'));
+    }
+
+    /**
+     * Satu thread Halaqah sebagai JSON (ganti topik tanpa reload penuh).
+     */
+    public function halaqahThreadJson(Request $request, $id_kitab, $id_discussion)
+    {
+        Kitab::findOrFail($id_kitab);
+
+        $d = Discussion::where('id_kitab', $id_kitab)
+            ->where('id_discussion', (int) $id_discussion)
+            ->with(['user', 'replies.user'])
+            ->firstOrFail();
+
+        $uid = (int) Auth::id();
+
+        $userPayload = function ($user) {
+            return [
+                'username' => (string) ($user->username ?? ''),
+                'profile_picture' => ($user->profile_picture && $user->profile_picture !== '') ? (string) url('profile_pictures/' . $user->profile_picture) : '',
+            ];
+        };
+
+        return response()->json([
+            'discussion' => [
+                'id_discussion' => $d->id_discussion,
+                'title' => $d->title,
+                'content' => $d->content,
+                'created_human' => $d->created_at->diffForHumans(),
+                'created_display' => $d->created_at->format('d M Y, H:i'),
+                'participants_count' => $d->participants_count,
+                'user' => $userPayload($d->user),
+            ],
+            'replies' => $d->replies->map(function ($r) use ($userPayload, $uid) {
+                return [
+                    'id_reply' => $r->id_reply,
+                    'content' => $r->content,
+                    'created_human' => $r->created_at->diffForHumans(),
+                    'user' => $userPayload($r->user),
+                    'is_me' => (int) $r->user_id === $uid,
+                ];
+            })->values(),
+        ]);
+    }
+
+    /**
+     * Halaman hasil pencarian kitab (GET terpisah, tanpa filter beranda).
+     */
+    public function searchKitab(Request $request)
+    {
+        $search = trim((string) $request->input('search', ''));
+        if ($search === '') {
+            return redirect()->route('home');
+        }
+
+        $query = Kitab::query()->where(function ($q) use ($search) {
+            $q->where('judul', 'like', "%{$search}%")
+                ->orWhere('penulis', 'like', "%{$search}%")
+                ->orWhere('deskripsi', 'like', "%{$search}%");
+        });
+
+        $kitab = $query->latest()->paginate(18)->withQueryString();
+
+        $bookmarkedIds = Auth::check()
+            ? Bookmark::where('user_id', Auth::id())
+                ->where('bookmark_type', 'kitab')
+                ->pluck('id_kitab')->toArray()
+            : [];
+
+        return view('SearchKitab', compact('kitab', 'bookmarkedIds', 'search'));
+    }
 
     // Simpan komentar baru (AJAX)
     public function store(Request $request, $id_kitab)
@@ -315,18 +495,27 @@ class UserController extends Controller
                 ->with('success', 'Ulasan berhasil dikirim.');
         }
 
+        // Generate avatar HTML with profile picture or initial
+        $avatarHtml = '';
+        if ($comment->user && $comment->user->profile_picture && $comment->user->profile_picture !== '') {
+            $avatarHtml = '<img src="' . (string) url('profile_pictures/' . $comment->user->profile_picture) . '" alt="' . ($comment->user->username ?? 'User') . '" class="comment-avatar-img">';
+        } else {
+            $username = $comment->user ? ($comment->user->username ?? 'U') : 'U';
+            $avatarHtml = '<span class="comment-avatar-initial">' . (string) strtoupper(substr($username, 0, 1)) . '</span>';
+        }
+
         return response()->json([
             'success' => true,
             'comment' => [
-                'username' => $comment->user->username,
-                'avatar' => strtoupper(substr($comment->user->username, 0, 1)),
-                'text' => $comment->isi_comment,
-                'date' => $comment->created_at->diffForHumans(),
-                'rating' => $userRating,
+                'username' => (string) ($comment->user->username ?? 'Unknown'),
+                'avatar' => $avatarHtml,
+                'text' => (string) ($comment->isi_comment ?? ''),
+                'date' => $comment->created_at ? (string) $comment->created_at->diffForHumans() : '',
+                'rating' => (int) ($userRating ?? 0),
             ],
-            'myRating' => $userRating,
-            'averageRating' => $kitab->averageRating(),
-            'ratingsCount' => $kitab->ratingsCount(),
+            'myRating' => (int) ($userRating ?? 0),
+            'averageRating' => (float) ($kitab->averageRating() ?? 0),
+            'ratingsCount' => (int) ($kitab->ratingsCount() ?? 0),
         ]);
     }
 
@@ -341,14 +530,23 @@ class UserController extends Controller
             ->latest()
             ->get()
             ->map(function ($comment) use ($ratingsByUser) {
+                // Generate avatar HTML with profile picture or initial
+                $avatarHtml = '';
+                if ($comment->user && $comment->user->profile_picture && $comment->user->profile_picture !== '') {
+                    $avatarHtml = '<img src="' . (string) url('profile_pictures/' . $comment->user->profile_picture) . '" alt="' . ($comment->user->username ?? 'User') . '" class="comment-avatar-img">';
+                } else {
+                    $username = $comment->user ? ($comment->user->username ?? 'U') : 'U';
+                    $avatarHtml = '<span class="comment-avatar-initial">' . (string) strtoupper(substr($username, 0, 1)) . '</span>';
+                }
+
                 return [
-                    'id' => $comment->id_comment,
-                    'username' => $comment->user->username,
-                    'avatar' => strtoupper(substr($comment->user->username, 0, 1)),
-                    'text' => $comment->isi_comment,
-                    'date' => $comment->created_at->diffForHumans(),
+                    'id' => (int) ($comment->id_comment ?? 0),
+                    'username' => (string) ($comment->user->username ?? 'Unknown'),
+                    'avatar' => $avatarHtml,
+                    'text' => (string) ($comment->isi_comment ?? ''),
+                    'date' => $comment->created_at ? (string) $comment->created_at->diffForHumans() : '',
                     'rating' => (int) ($ratingsByUser[$comment->user_id] ?? 0),
-                    'created_at' => $comment->created_at->toISOString(),
+                    'created_at' => $comment->created_at ? (string) $comment->created_at->toISOString() : '',
                 ];
             });
 
@@ -359,10 +557,25 @@ class UserController extends Controller
         ]);
     }
 
-    // Download PDF
     public function download($id_kitab)
     {
         $kitab = Kitab::findOrFail($id_kitab);
+
+        if (filter_var($kitab->file_pdf, FILTER_VALIDATE_URL)) {
+            // 📥 Catat Download
+            if (Auth::check()) {
+                \App\Models\DownloadLog::create([
+                    'kitab_id' => $id_kitab,
+                    'user_id' => Auth::id(),
+                ]);
+            }
+
+            // Increment download count di kitab
+            $kitab->increment('downloads');
+
+            return redirect()->away($kitab->file_pdf);
+        }
+
         $path = public_path('pdf/' . $kitab->file_pdf);
 
         if (!file_exists($path)) {
@@ -371,7 +584,7 @@ class UserController extends Controller
 
         // 📥 Catat Download
         if (Auth::check()) {
-             DownloadedKitab::updateOrCreate(
+             \App\Models\DownloadedKitab::updateOrCreate(
                 [
                     'user_id' => Auth::id(),
                     'kitab_id' => $id_kitab
@@ -421,5 +634,23 @@ class UserController extends Controller
             'averageRating' => $kitab->averageRating(),
             'ratingsCount' => $kitab->ratingsCount(),
         ]);
+    }
+
+    // ⭐ Bantuan - FAQ
+    public function faq()
+    {
+        return view('help.faq');
+    }
+
+    // ⭐ Bantuan - Kontak
+    public function kontak()
+    {
+        return view('help.kontak');
+    }
+
+    // ⭐ Bantuan - Kebijakan Privasi
+    public function kebijakanPrivasi()
+    {
+        return view('help.kebijakan');
     }
 }

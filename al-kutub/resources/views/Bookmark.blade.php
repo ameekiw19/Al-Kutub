@@ -25,7 +25,7 @@
             <div class="bm-card" onclick="window.location.href='{{ route('kitab.view', $item->kitab->id_kitab) }}'">
                 <div class="bm-cover">
                     @if($item->kitab->cover)
-                        <img src="{{ asset('cover/' . $item->kitab->cover) }}" alt="{{ $item->kitab->judul }}">
+                        <img src="{{ asset('cover/' . $item->kitab->cover) }}" alt="{{ $item->kitab->judul }}" loading="lazy">
                     @else
                         <div class="bm-placeholder"><i class="fas fa-book"></i></div>
                     @endif

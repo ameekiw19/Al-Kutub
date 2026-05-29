@@ -16,6 +16,8 @@ class Register extends Controller
     
     public function actionregister(Request $request)
     {
+        \Log::info('Registration attempt started', ['email' => $request->email]);
+
         $validated = $request->validate([
             'email' => 'required|string|email|max:255|unique:users,email',
             'username' => 'required|string|min:3|max:255|unique:users,username',
@@ -23,6 +25,8 @@ class Register extends Controller
             'password' => 'required|string|min:6',
             'description' => 'nullable|string|max:500',
         ]);
+
+        \Log::info('Validation passed', ['email' => $validated['email']]);
 
         $user = User::create([
             'email' => $validated['email'],
@@ -37,8 +41,16 @@ class Register extends Controller
             'admin_verified_by' => null,
         ]);
 
-        Session::flash('status', 'Registrasi berhasil. Akun Anda menunggu verifikasi admin sebelum bisa login.');
+        \Log::info('User created', ['user_id' => $user->id, 'email' => $user->email]);
 
-        return redirect()->route('login');
+        // Kirim email verifikasi otomatis dengan link
+        try {
+            $user->sendEmailVerificationNotification();
+            \Log::info('Verification email sent', ['user_id' => $user->id, 'email' => $user->email]);
+        } catch (\Exception $e) {
+            \Log::error('Failed to send verification email', ['error' => $e->getMessage(), 'user_id' => $user->id]);
+        }
+
+        return redirect()->back()->with('success_registration', 'Registrasi berhasil! Silakan periksa kotak masuk Gmail Anda ('.$user->email.') dan klik link verifikasi untuk mengaktifkan akun.');
     }
 }

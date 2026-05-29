@@ -22,7 +22,8 @@ data class ProfileData(
     @SerializedName("email") val email: String,
     @SerializedName("deskripsi") val deskripsi: String?,
     @SerializedName("role") val role: String,
-    @SerializedName("bergabung_sejak") val bergabungSejak: String
+    @SerializedName("bergabung_sejak") val bergabungSejak: String,
+    @SerializedName("profile_picture") val profilePicture: String? = null
 )
 
 data class StatistikData(

@@ -2,8 +2,10 @@ package com.example.al_kutub.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.al_kutub.data.repository.HomeRepository
+import com.example.al_kutub.data.repository.HistoryRepository
 import com.example.al_kutub.model.UiKitab
 import com.example.al_kutub.model.SearchResult
+import com.example.al_kutub.model.MutiaraHikmah
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -16,8 +18,11 @@ import javax.inject.Inject
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: HomeRepository,
+    private val historyRepository: HistoryRepository,
     private val sessionManager: SessionManager
 ) : ViewModel() {
+
+    val historiesState = historyRepository.historiesState
 
     private val _kitabList = MutableStateFlow<List<UiKitab>>(emptyList())
     val kitabList: StateFlow<List<UiKitab>> get() = _kitabList
@@ -30,6 +35,9 @@ class HomeViewModel @Inject constructor(
 
     private val _loading = MutableStateFlow(false)
     val loading: StateFlow<Boolean> get() = _loading
+
+    private val _mutiaraQuotes = MutableStateFlow<List<MutiaraHikmah>>(emptyList())
+    val mutiaraQuotes: StateFlow<List<MutiaraHikmah>> get() = _mutiaraQuotes.asStateFlow()
 
     // Search states
     private val _searchQuery = MutableStateFlow("")
@@ -64,6 +72,19 @@ class HomeViewModel @Inject constructor(
             launch {
                 repository.fetchRecommendations(token)
                     .onSuccess { _recommendations.value = it }
+            }
+
+            // Load mutiara quotes simultaneously
+            launch {
+                repository.fetchMutiaraQuotes()
+                    .onSuccess { _mutiaraQuotes.value = it }
+            }
+
+            // Load history simultaneously if logged in
+            if (token != null) {
+                launch {
+                    historyRepository.loadHistories()
+                }
             }
 
             repository.fetchUiKitabList()

@@ -12,13 +12,14 @@ use App\Http\Controllers\ApiFcmController;
 use App\Http\Controllers\ApiNotificationController;
 use App\Http\Controllers\ApiTwoFactorController;
 use App\Http\Controllers\ApiAuditController;
-use App\Http\Controllers\ApiReadingNoteController;
+
 use App\Http\Controllers\ApiPageBookmarkController;
 use App\Http\Controllers\ApiEmailVerificationController;
 use App\Http\Controllers\ApiPasswordResetController;
-use App\Http\Controllers\Api\KitabTranscriptController;
+
 use App\Http\Controllers\Api\SearchController;
-use App\Http\Controllers\ThemeController;
+use App\Http\Controllers\Api\DiscussionController;
+
 
 /*
 |--------------------------------------------------------------------------
@@ -47,23 +48,30 @@ Route::get('/kitab', [ApiController::class, 'index']); // Get all kitab
 Route::get('/kitab/search', [ApiController::class, 'search']); // 🔍 Search kitab
 Route::get('/search/suggestions', [SearchController::class, 'suggestions']); // 🔎 Search suggestions
 Route::get('/kitab/{id_kitab}', [ApiController::class, 'show']); // Get kitab detail
-Route::get('/kitab/{id_kitab}/transcript', [KitabTranscriptController::class, 'show']); // Get kitab transcript
+
 Route::get('/kitab/{id_kitab}/related', [ApiController::class, 'getRelated']); // Get related kitab
 Route::get('/kitab/{id_kitab}/comments', [ApiController::class, 'getComments']); // Get comments (public)
+
+// ===== DISCUSSION ROUTES (Public) =====
+Route::get('/kitab/{id_kitab}/discussions', [DiscussionController::class, 'index']); // 💬 List discussions
+Route::get('/discussions/{id_discussion}', [DiscussionController::class, 'show']); // 💬 Discussion details & replies
 
 // ===== PUBLIC KATALOG ROUTES =====
 Route::get('/katalog', [ApiKatalogController::class, 'index']);
 Route::get('/katalog/filter', [ApiKatalogController::class, 'filter']);
 
+// ===== PUBLIC ARTICLE ROUTES =====
+Route::get('/articles', [\App\Http\Controllers\Api\ArticleController::class, 'index']);
+Route::get('/articles/{idOrSlug}', [\App\Http\Controllers\Api\ArticleController::class, 'show']);
+Route::get('/articles/{id}/comments', [ApiController::class, 'getArticleComments']);
+
+// ===== PUBLIC MUTIARA HIKMAH ROUTES =====
+Route::get('/mutiara-hikmah', [\App\Http\Controllers\Api\MutiaraController::class, 'index']);
+
 // ===== PROTECTED ROUTES (Requires Authentication) =====
 Route::middleware('auth:sanctum')->group(function () {
     
-    // ===== THEME ROUTES =====
-    Route::get('/theme', [ThemeController::class, 'getTheme']); // Get user theme
-    Route::post('/theme', [ThemeController::class, 'updateTheme']); // Update user theme
-    Route::get('/theme/server', [ThemeController::class, 'getServerTheme']); // Get server theme
-    Route::post('/theme/sync', [ThemeController::class, 'syncTheme']); // Sync theme
-    
+
     // User Profile (Legacy)
     Route::get('/user', function (Request $request) {
         return $request->user();
@@ -79,7 +87,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // ===== ACCOUNT MANAGEMENT (NEW) =====
     Route::prefix('account')->group(function () {
         Route::get('/', [ApiAccountController::class, 'getAccount']);
-        Route::put('/', [ApiAccountController::class, 'updateProfile']);
+        Route::match(['post', 'put'], '/', [ApiAccountController::class, 'updateProfile']);
         Route::get('/history', [ApiAccountController::class, 'getHistory']);
         Route::get('/bookmarks', [ApiAccountController::class, 'getBookmarks']);
         Route::get('/comments', [ApiAccountController::class, 'getComments']);
@@ -93,6 +101,14 @@ Route::middleware('auth:sanctum')->group(function () {
     // Comments
     Route::post('/kitab/{id_kitab}/comment', [ApiController::class, 'storeComment']);
     Route::delete('/comment/{id}', [ApiController::class, 'destroyComment']);
+    
+    // Article Comments
+    Route::post('/articles/{id}/comment', [ApiController::class, 'storeArticleComment']);
+    Route::delete('/articles/comment/{id}', [ApiController::class, 'destroyArticleComment']);
+    
+    // Discussions (Protected)
+    Route::post('/discussions', [DiscussionController::class, 'store']); // 💬 Create discussion
+    Route::post('/discussions/{id_discussion}/reply', [DiscussionController::class, 'reply']); // 💬 Reply to discussion
     
     // Ratings
     Route::post('/kitab/{id_kitab}/rate', [ApiController::class, 'rateKitab']);
@@ -114,6 +130,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('fcm')->group(function () {
         Route::post('/token', [ApiFcmController::class, 'saveToken']); // Save FCM token
         Route::delete('/token', [ApiFcmController::class, 'removeToken']); // Remove FCM token (logout)
+        Route::get('/status', [ApiFcmController::class, 'integrationStatus']); // Integration health
         Route::post('/test', [ApiFcmController::class, 'testNotification']); // Test notification
         Route::get('/tokens', [ApiFcmController::class, 'getUserTokens']); // Get user's tokens
     });
@@ -155,15 +172,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/stats', [ApiAuditController::class, 'stats']); // Get audit statistics
     });
 
-    // ===== READING NOTES ROUTES =====
-    Route::prefix('reading-notes')->group(function () {
-        Route::get('/', [ApiReadingNoteController::class, 'index']); // Get user's reading notes
-        Route::post('/', [ApiReadingNoteController::class, 'store']); // Create new reading note
-        Route::get('/stats', [ApiReadingNoteController::class, 'stats']); // Get reading notes statistics
-        Route::get('/{readingNote}', [ApiReadingNoteController::class, 'show']); // Get specific reading note
-        Route::put('/{readingNote}', [ApiReadingNoteController::class, 'update']); // Update reading note
-        Route::delete('/{readingNote}', [ApiReadingNoteController::class, 'destroy']); // Delete reading note
-    });
 
     // ===== READING GOALS & STREAKS ROUTES =====
     Route::prefix('reading-goals')->group(function () {
@@ -179,14 +187,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/leaderboard', [App\Http\Controllers\Api\ReadingGoalsController::class, 'getLeaderboard']); // Get leaderboard
     });
 
-    // ===== THEME ROUTES =====
-    Route::prefix('theme')->group(function () {
-        Route::get('/', [ThemeController::class, 'getTheme']); // Get theme preference
-        Route::post('/', [ThemeController::class, 'updateTheme']); // Update theme preference
-        Route::post('/toggle', [ThemeController::class, 'toggleTheme']); // Toggle theme
-    });
-    
-});
+    // ===== READING NOTES ROUTES =====
+    Route::post('/reading-notes', [App\Http\Controllers\ApiReadingNoteController::class, 'store']); // Create reading note
+
+}); // end auth:sanctum middleware
 
 // ===== Admin Kitab AJAX Routes (simple version for testing)
 Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin/kitab')->group(function () {
@@ -211,8 +215,6 @@ Route::middleware('auth:sanctum')->prefix('notifications')->group(function () {
     Route::post('/{id}/read', [App\Http\Controllers\Api\NotificationController::class, 'markAsRead']);
     Route::post('/read-all', [App\Http\Controllers\Api\NotificationController::class, 'markAllAsRead']);
 });
-Route::get('/notifications', [ApiNotificationController::class, 'index']);
-Route::get('/notifications/latest', [ApiNotificationController::class, 'latest']);
 
 }); // end Route::prefix('v1')
 

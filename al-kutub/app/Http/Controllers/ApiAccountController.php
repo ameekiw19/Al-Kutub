@@ -46,27 +46,37 @@ class ApiAccountController extends Controller
 
         // Ambil riwayat baca terbaru (5 terakhir)
         $historyTerbaru = History::where('user_id', $user->id)
-            ->with(['kitab:id_kitab,judul,cover'])
+            ->with(['kitab:id_kitab,judul,cover,penulis'])
             ->orderBy('created_at', 'desc')
             ->limit(5)
-            ->get();
+            ->get()
+            ->map(function($history) {
+                return [
+                    'id_kitab' => (int) ($history->kitab->id_kitab ?? 0),
+                    'judul' => (string) ($history->kitab->judul ?? ''),
+                    'penulis' => (string) ($history->kitab->penulis ?? ''),
+                    'cover' => ($history->kitab->cover && $history->kitab->cover !== '') ? (string) url('cover/' . $history->kitab->cover) : '',
+                    'last_read_at' => $history->last_read_at ? (string) $history->last_read_at->toIso8601String() : ''
+                ];
+            });
 
         return response()->json([
             'success' => true,
             'message' => 'Data akun berhasil diambil',
             'data' => [
                 'profile' => [
-                    'id' => $user->id,
-                    'username' => $user->username,
-                    'email' => $user->email,
-                    'deskripsi' => $user->deskripsi ?? null,
-                    'role' => $user->role,
-                    'bergabung_sejak' => $user->created_at->format('d M Y'),
+                    'id' => (int) ($user->id ?? 0),
+                    'username' => (string) ($user->username ?? 'Unknown'),
+                    'email' => (string) ($user->email ?? ''),
+                    'deskripsi' => (string) ($user->deskripsi ?? ''),
+                    'role' => (string) ($user->role ?? 'user'),
+                    'bergabung_sejak' => $user->created_at ? (string) $user->created_at->format('d M Y') : '',
+                    'profile_picture' => ($user->profile_picture && $user->profile_picture !== '') ? (string) url('profile_pictures/' . $user->profile_picture) : '',
                 ],
                 'statistik' => [
-                    'kitab_dibaca' => $totalKitabDibaca,
-                    'bookmark' => $totalBookmark,
-                    'komentar' => $totalKomentar,
+                    'kitab_dibaca' => (int) ($totalKitabDibaca ?? 0),
+                    'bookmark' => (int) ($totalBookmark ?? 0),
+                    'komentar' => (int) ($totalKomentar ?? 0),
                 ],
                 'aktivitas_terbaru' => $historyTerbaru
             ]
@@ -84,7 +94,22 @@ class ApiAccountController extends Controller
         $history = History::where('user_id', $user->id)
             ->with(['kitab:id_kitab,judul,cover,penulis'])
             ->orderBy('created_at', 'desc')
-            ->paginate(20);
+            ->paginate(20)
+            ->map(function($history) {
+                return [
+                    'id_history' => (int) ($history->id ?? 0),
+                    'kitab_id' => (int) ($history->kitab_id ?? 0),
+                    'last_read_at' => $history->last_read_at ? (string) $history->last_read_at->toIso8601String() : '',
+                    'current_page' => (int) ($history->current_page ?? 0),
+                    'total_pages' => (int) ($history->total_pages ?? 0),
+                    'kitab' => $history->kitab ? [
+                        'id_kitab' => (int) ($history->kitab->id_kitab ?? 0),
+                        'judul' => (string) ($history->kitab->judul ?? ''),
+                        'penulis' => (string) ($history->kitab->penulis ?? ''),
+                        'cover' => ($history->kitab->cover && $history->kitab->cover !== '') ? (string) url('cover/' . $history->kitab->cover) : '',
+                    ] : []
+                ];
+            });
 
         return response()->json([
             'success' => true,
@@ -105,7 +130,20 @@ class ApiAccountController extends Controller
             ->where('bookmark_type', 'kitab')
             ->with(['kitab:id_kitab,judul,cover,penulis'])
             ->orderBy('created_at', 'desc')
-            ->paginate(20);
+            ->paginate(20)
+            ->map(function($bookmark) {
+                return [
+                    'id_bookmark' => (int) ($bookmark->id_bookmark ?? 0),
+                    'kitab_id' => (int) ($bookmark->id_kitab ?? 0),
+                    'created_at' => $bookmark->created_at ? (string) $bookmark->created_at->toIso8601String() : '',
+                    'kitab' => $bookmark->kitab ? [
+                        'id_kitab' => (int) ($bookmark->kitab->id_kitab ?? 0),
+                        'judul' => (string) ($bookmark->kitab->judul ?? ''),
+                        'penulis' => (string) ($bookmark->kitab->penulis ?? ''),
+                        'cover' => ($bookmark->kitab->cover && $bookmark->kitab->cover !== '') ? (string) url('cover/' . $bookmark->kitab->cover) : '',
+                    ] : []
+                ];
+            });
 
         return response()->json([
             'success' => true,
@@ -123,9 +161,22 @@ class ApiAccountController extends Controller
         $user = $request->user();
 
         $comments = Comment::where('user_id', $user->id)
-            ->with(['kitab:id_kitab,judul'])
+            ->with(['kitab:id_kitab,judul', 'user:id,username,profile_picture'])
             ->orderBy('created_at', 'desc')
-            ->paginate(20);
+            ->get()
+            ->map(function($comment) {
+                return [
+                    'id' => (int) ($comment->id ?? 0),
+                    'isi_comment' => (string) ($comment->isi_comment ?? ''),
+                    'created_at' => $comment->created_at ? (string) $comment->created_at->toIso8601String() : '',
+                    'profile_picture' => ($comment->user && $comment->user->profile_picture && $comment->user->profile_picture !== '') ? (string) url('profile_pictures/' . $comment->user->profile_picture) : '',
+                    'username' => (string) ($comment->user->username ?? 'Unknown'),
+                    'kitab' => [
+                        'id_kitab' => (int) ($comment->kitab->id_kitab ?? 0),
+                        'judul' => (string) ($comment->kitab->judul ?? ''),
+                    ]
+                ];
+            });
 
         return response()->json([
             'success' => true,
@@ -146,6 +197,8 @@ class ApiAccountController extends Controller
             'username' => 'required|string|max:255|unique:users,username,' . $user->id,
             'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             'deskripsi' => 'nullable|string|max:500',
+            'profile_picture' => 'nullable|image|mimes:jpg,jpeg,png|max:5120',
+            'remove_profile_picture' => 'nullable|boolean',
         ]);
 
         if ($request->filled('password')) {
@@ -155,6 +208,37 @@ class ApiAccountController extends Controller
             $validated['password'] = bcrypt($request->password);
         }
 
+        // Handle profile picture upload
+        if ($request->hasFile('profile_picture')) {
+            $file = $request->file('profile_picture');
+            
+            // Create directory if not exists
+            $uploadPath = public_path('profile_pictures');
+            if (!file_exists($uploadPath)) {
+                mkdir($uploadPath, 0755, true);
+            }
+
+            // Generate unique filename
+            $filename = time() . '_' . str_replace(' ', '_', $file->getClientOriginalName());
+            
+            // Move file
+            $file->move($uploadPath, $filename);
+            
+            // Delete old profile picture if exists
+            if ($user->profile_picture && file_exists(public_path('profile_pictures/' . $user->profile_picture))) {
+                unlink(public_path('profile_pictures/' . $user->profile_picture));
+            }
+
+            $validated['profile_picture'] = $filename;
+        } elseif ($request->boolean('remove_profile_picture')) {
+            if ($user->profile_picture && file_exists(public_path('profile_pictures/' . $user->profile_picture))) {
+                @unlink(public_path('profile_pictures/' . $user->profile_picture));
+            }
+            $validated['profile_picture'] = null;
+        }
+
+        unset($validated['remove_profile_picture']);
+
         $user->update($validated);
 
         return response()->json([
@@ -162,12 +246,13 @@ class ApiAccountController extends Controller
             'message' => 'Profil berhasil diperbarui',
             'data' => [
                 'profile' => [
-                    'id' => $user->id,
-                    'username' => $user->username,
-                    'email' => $user->email,
-                    'deskripsi' => $user->deskripsi ?? null,
-                    'role' => $user->role,
-                    'bergabung_sejak' => $user->created_at->format('d M Y'),
+                    'id' => (int) ($user->id ?? 0),
+                    'username' => (string) ($user->username ?? 'Unknown'),
+                    'email' => (string) ($user->email ?? ''),
+                    'deskripsi' => (string) ($user->deskripsi ?? ''),
+                    'role' => (string) ($user->role ?? 'user'),
+                    'bergabung_sejak' => $user->created_at ? (string) $user->created_at->format('d M Y') : '',
+                    'profile_picture' => ($user->profile_picture && $user->profile_picture !== '') ? (string) url('profile_pictures/' . $user->profile_picture) : '',
                 ],
             ]
         ], 200);

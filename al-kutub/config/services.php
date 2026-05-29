@@ -31,7 +31,15 @@ return [
     ],
 
     'fcm' => [
-        'server_key' => env('FCM_SERVER_KEY'),
+        // FCM HTTP v1 uses storage/app/firebase-auth.json (service account).
+        // Legacy FCM_SERVER_KEY is no longer required.
+        'auth_file' => env('FCM_AUTH_FILE', storage_path('app/firebase-auth.json')),
+    ],
+
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URL', '/auth/google/callback'),
     ],
 
 ];

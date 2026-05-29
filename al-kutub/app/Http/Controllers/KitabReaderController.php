@@ -9,9 +9,57 @@ use App\Services\KitabTranscriptService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class KitabReaderController extends Controller
 {
+    /**
+     * Proxy PDF stream for external URLs (bypasses CORS issues with pdf.js).
+     */
+    public function streamPdf(int $id_kitab)
+    {
+        $kitab = Kitab::published()->findOrFail($id_kitab);
+
+        // If it's a local file, serve it directly
+        if (!filter_var($kitab->file_pdf, FILTER_VALIDATE_URL)) {
+            $path = public_path('pdf/' . $kitab->file_pdf);
+            if (!file_exists($path)) {
+                abort(404, 'File PDF tidak ditemukan');
+            }
+            return response()->file($path, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline',
+            ]);
+        }
+
+        // For external URLs, stream from the source
+        try {
+            $response = Http::timeout(30)
+                ->withOptions(['stream' => true])
+                ->get($kitab->file_pdf);
+
+            if (!$response->successful()) {
+                abort(502, 'Gagal mengambil PDF dari sumber eksternal');
+            }
+
+            return response()->stream(function () use ($response) {
+                echo $response->body();
+            }, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline',
+                'Cache-Control' => 'public, max-age=86400',
+            ]);
+        } catch (\Exception $e) {
+            Log::error('PDF stream failed', [
+                'kitab_id' => $id_kitab,
+                'url' => $kitab->file_pdf,
+                'error' => $e->getMessage(),
+            ]);
+            abort(502, 'Gagal mengambil PDF: ' . $e->getMessage());
+        }
+    }
+
     public function show(KitabTranscriptService $transcriptService, int $id_kitab)
     {
         $kitab = Kitab::published()->findOrFail($id_kitab);

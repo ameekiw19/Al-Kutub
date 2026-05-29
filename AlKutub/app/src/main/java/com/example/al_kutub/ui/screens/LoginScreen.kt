@@ -3,6 +3,7 @@ package com.example.al_kutub.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,10 +61,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.al_kutub.ui.viewmodel.LoginViewModel
+import com.example.al_kutub.R
 import kotlin.math.roundToInt
 
 private val LoginBackground = Color(0xFFFAFAF5)
@@ -90,6 +94,7 @@ fun LoginScreen(
     onNavigateTo2FA: (Int, String, String) -> Unit = { _, _, _ -> },
     onEmailVerificationRequired: (String, String) -> Unit = { _, _ -> },
     onNavigateBack: (() -> Unit)? = null,
+    onGoogleSignIn: () -> Unit = {},
     viewModel: LoginViewModel = hiltViewModel()
 ) {
     val error by viewModel.error.collectAsState()
@@ -177,7 +182,7 @@ fun LoginScreen(
                     }
 
                     AuthField(
-                        label = "Email",
+                        label = "Username",
                         value = email,
                         onValueChange = {
                             email = it
@@ -270,6 +275,11 @@ fun LoginScreen(
                         )
                     }
 
+                    GoogleSignInButton(
+                        enabled = !isLoading,
+                        onClick = onGoogleSignIn
+                    )
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center
@@ -326,7 +336,8 @@ private fun LoginHeader(onNavigateBack: (() -> Unit)?) {
                     colors = listOf(LoginHeaderStart, LoginHeaderMid, LoginHeaderEnd)
                 )
             )
-            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 64.dp)
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 64.dp)
     ) {
         LoginHeaderPattern()
 
@@ -354,14 +365,13 @@ private fun LoginHeader(onNavigateBack: (() -> Unit)?) {
                     modifier = Modifier
                         .size(54.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(LoginGold.copy(alpha = 0.2f)),
+                        .background(LoginGold.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                    Image(
+                        painter = painterResource(id = R.drawable.al_kutub_symbol),
                         contentDescription = "Logo",
-                        tint = LoginGold,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(42.dp)
                     )
                 }
 
@@ -369,13 +379,13 @@ private fun LoginHeader(onNavigateBack: (() -> Unit)?) {
 
                 Column {
                     Text(
-                        text = "KitabKu",
+                        text = "Al-Kutub",
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 22.sp
                     )
                     Text(
-                        text = "Perpustakaan Kitab Ulama Digital",
+                        text = "Plat Form Kitab Ulama Digital",
                         color = Color.White.copy(alpha = 0.72f),
                         fontSize = 12.sp
                     )
@@ -501,5 +511,50 @@ private fun PrimaryGradientButton(
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold
         )
+    }
+}
+
+@Composable
+private fun GoogleSignInButton(
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color.White)
+            .border(1.dp, LoginFieldBorder, RoundedCornerShape(18.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 13.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        androidx.compose.foundation.layout.Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+        ) {
+            // Google "G" logo using colored text
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color(0xFF4285F4)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "G",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = "Masuk dengan Google",
+                color = LoginPrimaryText,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }

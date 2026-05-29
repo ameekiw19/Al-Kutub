@@ -30,7 +30,10 @@ class TwoFactorViewModel @Inject constructor(
                 val response = twoFactorRepository.verify2FALogin(userId, code, tempToken)
                 
                 if (response.isSuccessful && response.body() != null) {
-                    val loginResponse = response.body()!!
+                    val loginResponse = response.body() ?: run {
+                        _uiState.value = TwoFactorUiState.Error("Response body is null")
+                        return@launch
+                    }
                     if (loginResponse.success) {
                         // Save token and user data to session
                         sessionManager.saveToken(loginResponse.data.token ?: "")
@@ -68,7 +71,10 @@ class TwoFactorViewModel @Inject constructor(
                 val response = twoFactorRepository.verifyBackupCode(token, code)
                 
                 if (response.isSuccessful && response.body() != null) {
-                    val baseResponse = response.body()!!
+                    val baseResponse = response.body() ?: run {
+                        _uiState.value = TwoFactorUiState.Error("Response body is null")
+                        return@launch
+                    }
                     if (baseResponse.success) {
                         _uiState.value = TwoFactorUiState.BackupCodeSuccess(
                             message = baseResponse.message

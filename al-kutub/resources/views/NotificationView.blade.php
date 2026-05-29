@@ -57,8 +57,17 @@
                             </button>
                         @endif
 
-                        @if(isset($notif->action_url) && $notif->action_url)
-                            <a href="{{ $notif->action_url }}" class="notif-detail-link" onclick="markNotificationAsRead({{ $notif->id }}, this.closest('.notif-card'), true)">
+                        @php
+                            $actionUrl = $notif->action_url;
+                            if ($actionUrl) {
+                                if (preg_match('/^\/kitab\/(\d+)$/', $actionUrl, $matches)) {
+                                    $actionUrl = '/kitab/view/' . $matches[1];
+                                }
+                            }
+                        @endphp
+
+                        @if($actionUrl)
+                            <a href="{{ $actionUrl }}" class="notif-detail-link" onclick="markNotificationAsRead({{ $notif->id }}, this.closest('.notif-card'), true)">
                                 Lihat Detail <i class="fas fa-arrow-right"></i>
                             </a>
                         @endif

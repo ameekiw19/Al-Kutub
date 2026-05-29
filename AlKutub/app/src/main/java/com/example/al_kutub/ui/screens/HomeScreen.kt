@@ -1,8 +1,13 @@
 package com.example.al_kutub.ui.screens
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -17,6 +22,11 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -26,10 +36,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -43,6 +56,7 @@ import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.example.al_kutub.api.ApiConfig
 import com.example.al_kutub.model.UiKitab
+import com.example.al_kutub.model.MutiaraHikmah
 import com.example.al_kutub.ui.navigation.AppScreen
 import com.example.al_kutub.ui.viewmodel.HomeViewModel
 import com.example.al_kutub.utils.SessionManager
@@ -69,10 +83,22 @@ fun HomeScreen(
     val recommendations by viewModel.recommendations.collectAsState()
     val loading by viewModel.loading.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
+    val mutiaraQuotes by viewModel.mutiaraQuotes.collectAsState()
 
     val context = LocalContext.current
     val sessionManager = remember(context) { SessionManager.getInstance(context) }
-    val username = remember { sessionManager.getUsername().orEmpty().ifBlank { "Sahabat" } }
+    var username by remember { mutableStateOf(sessionManager.getUsername().orEmpty().ifBlank { "Sahabat" }) }
+    var profilePicture by remember { mutableStateOf(sessionManager.getProfilePicture()) }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                username = sessionManager.getUsername().orEmpty().ifBlank { "Sahabat" }
+                profilePicture = sessionManager.getProfilePicture()
+            }
+        })
+    }
 
     LaunchedEffect(Unit) {
         viewModel.loadKitab()
@@ -97,6 +123,7 @@ fun HomeScreen(
         item {
             HomeHeader(
                 username = username,
+                profilePicture = profilePicture,
                 dateText = dateText,
                 totalBooks = books.size,
                 totalCategories = categories.size,
@@ -105,6 +132,29 @@ fun HomeScreen(
                 onNotificationsClick = { navController.navigate(AppScreen.Notifications.route) },
                 onProfileClick = { navController.navigate(AppScreen.Account.route) }
             )
+        }
+
+        item {
+            MutiaraHikmahCard(quotes = mutiaraQuotes)
+        }
+
+        item {
+            val historiesState by viewModel.historiesState.collectAsState()
+            when (val state = historiesState) {
+                is com.example.al_kutub.data.repository.HistoriesState.Success -> {
+                    val rawHistories = state.data.raw_histories
+                    val latestRead = rawHistories.firstOrNull()
+                    if (latestRead != null && latestRead.kitab != null) {
+                        LanjutkanMembacaCard(
+                            historyItem = latestRead,
+                            onClick = {
+                                navController.navigate("${AppScreen.KitabDetail.route}/${latestRead.kitab_id}")
+                            }
+                        )
+                    }
+                }
+                else -> {}
+            }
         }
 
         item {
@@ -242,6 +292,7 @@ fun HomeScreen(
 @Composable
 private fun HomeHeader(
     username: String,
+    profilePicture: String?,
     dateText: String,
     totalBooks: Int,
     totalCategories: Int,
@@ -250,7 +301,7 @@ private fun HomeHeader(
     onNotificationsClick: () -> Unit,
     onProfileClick: () -> Unit
 ) {
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(
@@ -258,8 +309,45 @@ private fun HomeHeader(
                     colors = listOf(HomeHeaderStart, HomeHeaderMid, HomeHeaderEnd)
                 )
             )
-            .padding(horizontal = 20.dp, vertical = 18.dp)
     ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(200.dp)
+                .offset(x = 32.dp, y = (-72).dp)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.16f),
+                            Color.White.copy(alpha = 0.04f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = CircleShape
+                )
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .size(140.dp)
+                .offset(x = (-48).dp, y = 24.dp)
+                .background(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = 0.18f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = CircleShape
+                )
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 20.dp, vertical = 18.dp)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -269,13 +357,16 @@ private fun HomeHeader(
                 Text(
                     text = dateText,
                     fontSize = 12.sp,
-                    color = Color.White.copy(alpha = 0.72f)
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.3.sp
                 )
                 Text(
                     text = "Ahlan, ${username.substringBefore(" ")}!",
-                    fontSize = 20.sp,
+                    fontSize = 21.sp,
                     color = Color.White,
                     fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.3).sp,
                     modifier = Modifier.padding(top = 2.dp)
                 )
                 Text(
@@ -294,6 +385,7 @@ private fun HomeHeader(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
                         .background(Color.White.copy(alpha = 0.14f))
                         .clickable(onClick = onNotificationsClick),
                     contentAlignment = Alignment.Center
@@ -310,16 +402,34 @@ private fun HomeHeader(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(16.dp))
+                        .border(1.dp, HomeGold.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                         .background(HomeGold.copy(alpha = 0.24f))
                         .clickable(onClick = onProfileClick),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = username.firstOrNull()?.uppercase() ?: "U",
-                        color = HomeGold,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 18.sp
-                    )
+                    val imgUrl = if (profilePicture?.startsWith("http") == true) {
+                        profilePicture
+                    } else if (!profilePicture.isNullOrBlank()) {
+                        ApiConfig.getImageUrl("profile_pictures/$profilePicture")
+                    } else {
+                        null
+                    }
+
+                    if (imgUrl != null) {
+                        AsyncImage(
+                            model = imgUrl,
+                            contentDescription = "Foto Profil",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            text = username.firstOrNull()?.uppercase() ?: "U",
+                            color = HomeGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 18.sp
+                        )
+                    }
                 }
             }
         }
@@ -330,7 +440,7 @@ private fun HomeHeader(
                 .padding(top = 16.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color.White.copy(alpha = 0.12f))
-                .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(16.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(16.dp))
                 .clickable(onClick = onOpenSearch)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -351,15 +461,6 @@ private fun HomeHeader(
             )
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            StatCard(emoji = "📚", label = "Total Kitab", value = "$totalBooks+")
-            StatCard(emoji = "🗂️", label = "Kategori", value = totalCategories.toString())
-            StatCard(emoji = "👥", label = "Pembaca", value = formatCompact(totalReaders))
         }
     }
 }
@@ -368,30 +469,48 @@ private fun HomeHeader(
 private fun RowScope.StatCard(
     emoji: String,
     label: String,
-    value: String
+    value: String,
+    delayMillis: Int = 0
 ) {
-    Column(
-        modifier = Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.11f))
-            .padding(vertical = 10.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(delayMillis.toLong())
+        visible = true
+    }
+
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = androidx.compose.animation.fadeIn(
+            animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing)
+        ) + androidx.compose.animation.scaleIn(
+            animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+            initialScale = 0.9f
+        )
     ) {
-        Text(text = emoji, fontSize = 18.sp)
-        Text(
-            text = value,
-            color = HomeGold,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 14.sp,
-            modifier = Modifier.padding(top = 2.dp)
-        )
-        Text(
-            text = label,
-            color = Color.White.copy(alpha = 0.65f),
-            fontSize = 10.sp,
-            modifier = Modifier.padding(top = 2.dp)
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(14.dp))
+                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(14.dp))
+                .background(Color.White.copy(alpha = 0.1f))
+                .padding(vertical = 10.dp, horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(text = emoji, fontSize = 18.sp)
+            Text(
+                text = value,
+                color = HomeGold,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+            Text(
+                text = label,
+                color = Color.White.copy(alpha = 0.65f),
+                fontSize = 10.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
     }
 }
 
@@ -440,6 +559,12 @@ private fun FeaturedBanner(
             .padding(horizontal = 20.dp, vertical = 18.dp)
             .fillMaxWidth()
             .height(152.dp)
+            .shadow(
+                elevation = 16.dp,
+                shape = RoundedCornerShape(24.dp),
+                spotColor = HomeHeaderStart.copy(alpha = 0.35f),
+                ambientColor = Color.Black.copy(alpha = 0.12f)
+            )
             .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onReadNow)
             .background(Brush.linearGradient(colors = listOf(HomeGold, Color(0xFFA67C20))))
@@ -524,7 +649,12 @@ private fun FeaturedBanner(
                         model = ApiConfig.getCoverUrl(book.cover),
                         contentDescription = book.judul,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        onState = { state ->
+                            if (state is coil.compose.AsyncImagePainter.State.Error) {
+                                android.util.Log.e("HomeScreen", "❌ Featured Image Error: ${state.result.throwable.message}")
+                            }
+                        }
                     )
                 }
             }
@@ -547,11 +677,24 @@ private fun SectionHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(HomeHeaderStart, HomeGold)
+                        )
+                    )
+            )
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = HomeGold,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier
+                    .padding(start = 8.dp)
+                    .size(18.dp)
             )
             Text(
                 text = title,
@@ -605,7 +748,12 @@ private fun HomeGridBookCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(162.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(10.dp)),
+            onState = { state ->
+                if (state is coil.compose.AsyncImagePainter.State.Error) {
+                    android.util.Log.e("HomeScreen", "❌ Grid Image Error: ${state.result.throwable.message}")
+                }
+            }
         )
 
         Text(
@@ -659,7 +807,12 @@ private fun HomeListBookCard(
             modifier = Modifier
                 .width(64.dp)
                 .height(88.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(10.dp)),
+            onState = { state ->
+                if (state is coil.compose.AsyncImagePainter.State.Error) {
+                    android.util.Log.e("HomeScreen", "❌ List Image Error: ${state.result.throwable.message}")
+                }
+            }
         )
 
         Column(modifier = Modifier.padding(start = 10.dp).weight(1f)) {
@@ -761,3 +914,411 @@ private fun formatCompact(value: Int): String {
         else -> value.toString()
     }
 }
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun MutiaraHikmahCard(
+    quotes: List<MutiaraHikmah>,
+    modifier: Modifier = Modifier
+) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        visible = true
+    }
+
+    val displayQuotes = remember(quotes) {
+        if (quotes.isNotEmpty()) {
+            quotes.map { it.quote to it.author }
+        } else {
+            listOf(
+                "Barangsiapa yang menuntut ilmu untuk mendebat orang-orang bodoh, atau untuk menyombongkan diri di hadapan para ulama, atau untuk menarik perhatian manusia, maka Allah akan memasukkannya ke dalam neraka." to "Hadits Riwayat Tirmidzi",
+                "Ilmu itu bukanlah dengan banyaknya meriwayatkan (hafalan), melainkan ilmu itu adalah cahaya yang Allah letakkan di dalam hati." to "Imam Malik bin Anas",
+                "Bila engkau ingin tahu tingkat keimananmu, perhatikanlah caramu memperlakukan orang lain ketika engkau sedang marah." to "Imam Al-Ghazali",
+                "Barangsiapa yang tidak tahan menanggung lelahnya belajar, maka ia harus menahan perihnya kebodohan." to "Imam Asy-Syafii",
+                "Janganlah engkau menuntut ilmu melainkan karena tiga hal: untuk mendekatkan diri kepada Allah, menghilangkan kebodohan dari dirimu, dan mengamalkannya." to "Imam Sufyan Ats-Tsauri",
+                "Obat hati itu ada lima perkara: membaca Al-Qur'an dengan tadabur, mengosongkan perut (berpuasa), mendirikan shalat malam (tahajjud), merendahkan diri di hadapan Allah di sepertiga malam, dan bermajelis dengan orang-orang shalih." to "Imam Ibrahim Al-Khawwas",
+                "Bila hati dipenuhi dengan kecintaan kepada dunia, maka nasehat tidak akan mempan baginya, laksana air yang mengalir di atas batu licin." to "Syaikh Fudhail bin Iyadh"
+            )
+        }
+    }
+
+    val context = LocalContext.current
+    val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { displayQuotes.size })
+
+    // Auto-scroll pager every 5 seconds
+    LaunchedEffect(displayQuotes) {
+        if (displayQuotes.size > 1) {
+            while (true) {
+                kotlinx.coroutines.delay(5000)
+                val nextPage = (pagerState.currentPage + 1) % displayQuotes.size
+                pagerState.animateScrollToPage(nextPage)
+            }
+        }
+    }
+
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        enter = androidx.compose.animation.fadeIn(
+            animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing)
+        ) + androidx.compose.animation.slideInVertically(
+            animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+            initialOffsetY = { it / 3 }
+        )
+    ) {
+        Card(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = HomeGold,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "MUTIARA HIKMAH",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HomeHeaderStart,
+                        letterSpacing = 0.8.sp
+                    )
+                }
+                
+                Spacer(modifier = Modifier.height(10.dp))
+                
+                // Horizontal sliding quotes
+                androidx.compose.foundation.pager.HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxWidth()
+                ) { page ->
+                    val quote = displayQuotes[page]
+                    Column(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = "“${quote.first}”",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = HomePrimary,
+                            lineHeight = 18.sp,
+                            style = androidx.compose.ui.text.TextStyle(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                            modifier = Modifier.heightIn(min = 54.dp)
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = quote.second,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = HomeSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                
+                Spacer(modifier = Modifier.height(12.dp))
+                
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Indicator Dots
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        repeat(displayQuotes.size) { index ->
+                            val active = pagerState.currentPage == index
+                            val width = if (active) 16.dp else 6.dp
+                            val color = if (active) HomeHeaderStart else HomeHeaderStart.copy(alpha = 0.2f)
+                            Box(
+                                modifier = Modifier
+                                    .size(width = width, height = 6.dp)
+                                    .clip(CircleShape)
+                                    .background(color)
+                            )
+                        }
+                    }
+                    
+                    Surface(
+                        onClick = {
+                            val activeQuote = displayQuotes[pagerState.currentPage]
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            val clip = android.content.ClipData.newPlainText("Mutiara Hikmah", "“${activeQuote.first}” — ${activeQuote.second}")
+                            clipboard.setPrimaryClip(clip)
+                            android.widget.Toast.makeText(context, "Nasehat disalin ke papan klip!", android.widget.Toast.LENGTH_SHORT).show()
+                        },
+                        color = HomeHeaderStart.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = "Salin",
+                                tint = HomeHeaderStart,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Salin",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = HomeHeaderStart
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanjutkanMembacaCard(
+    historyItem: com.example.al_kutub.model.HistoryItemData,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val kitab = historyItem.kitab ?: return
+    val currentPage = historyItem.current_page
+    val totalPages = historyItem.total_pages
+    val percentage = if (totalPages > 0) {
+        (currentPage.toFloat() / totalPages.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val percentageText = (percentage * 100).toInt()
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF1B5E3B),
+                            Color(0xFF2D7A52),
+                            Color(0xFF1A4A30)
+                        )
+                    )
+                )
+                .padding(20.dp)
+        ) {
+            // Background gold decorative circle
+            Box(
+                modifier = Modifier
+                    .size(150.dp)
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 50.dp, y = 50.dp)
+                    .background(
+                        color = Color(0xFFC8A951).copy(alpha = 0.1f),
+                        shape = CircleShape
+                    )
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    // Badge and Time Ago
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            color = Color(0xFFC8A951).copy(alpha = 0.2f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                Color(0xFFC8A951).copy(alpha = 0.4f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    tint = Color(0xFFC8A951),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = "Lanjutkan Membaca",
+                                    color = Color(0xFFC8A951),
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.5.sp
+                                )
+                            }
+                        }
+                        
+                        if (historyItem.time_ago.isNotBlank()) {
+                            Text(
+                                text = historyItem.time_ago,
+                                color = Color.White.copy(alpha = 0.7f),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Title
+                    Text(
+                        text = kitab.judul ?: "",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 22.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Penulis
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = Color(0xFFC8A951),
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = kitab.penulis ?: "",
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    // Progress section
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Progres Membaca",
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "$percentageText% Selesai",
+                            color = Color(0xFFC8A951),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Linear progress indicator
+                    LinearProgressIndicator(
+                        progress = { percentage },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = Color(0xFFC8A951),
+                        trackColor = Color.White.copy(alpha = 0.2f)
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = "Terakhir di Halaman $currentPage dari ${if (totalPages > 0) totalPages else "?"}",
+                        color = Color.White.copy(alpha = 0.7f),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(16.dp))
+
+                // Floating Cover image
+                Card(
+                    shape = RoundedCornerShape(12.dp),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                    modifier = Modifier
+                        .width(75.dp)
+                        .height(110.dp)
+                ) {
+                    val coverUrl = kitab.cover?.let {
+                        if (it.startsWith("http")) it else "http://ameekiw19.web.id/cover/$it"
+                    } ?: ""
+
+                    Box(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        if (coverUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = coverUrl,
+                                contentDescription = kitab.judul,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(Color(0xFFC8A951), Color(0xFFB09240))
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Book,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

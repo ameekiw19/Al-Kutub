@@ -17,6 +17,8 @@ class RequestTraceMiddlewareTest extends TestCase
         $this->useSqliteMemoryOrSkip();
         $this->resetTables(['kitab']);
         $this->createKitabTable();
+        $this->createRatingsTable();
+        $this->createCommentsTable();
 
         Kitab::create([
             'judul' => 'Kitab Trace',

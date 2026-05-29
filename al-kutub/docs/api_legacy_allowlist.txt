@@ -10,4 +10,5 @@ api/login/verify-2fa
 api/notifications
 api/notifications/latest
 api/refresh-token
+api/documentation
 api/register

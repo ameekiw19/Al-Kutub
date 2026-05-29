@@ -93,7 +93,15 @@ class FcmService : FirebaseMessagingService() {
         }
 
         with(NotificationManagerCompat.from(this)) {
-            notify(NOTIFICATION_ID, notificationBuilder.build())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) {
+                    notify(NOTIFICATION_ID, notificationBuilder.build())
+                }
+            } else {
+                notify(NOTIFICATION_ID, notificationBuilder.build())
+            }
         }
     }
 

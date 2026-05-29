@@ -25,9 +25,15 @@ class User extends Authenticatable implements MustVerifyEmail
         'email',
         'deskripsi',
         'phone',
+        'google_id',
         'is_verified_by_admin',
         'admin_verified_at',
         'admin_verified_by',
+        'profile_picture',
+        'pendidikan_terakhir',
+        'biografi_singkat',
+        'is_penulis',
+        'status_pengajuan',
     ];
 
     protected $hidden = [
@@ -39,6 +45,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'email_verified_at' => 'datetime',
         'admin_verified_at' => 'datetime',
         'is_verified_by_admin' => 'boolean',
+        'is_penulis' => 'boolean',
     ];
 
     public function bookmarks()
@@ -149,7 +156,7 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
-     * Override default behavior so admin can always pass verification checks.
+     * Use standard email verification behavior
      */
     public function hasVerifiedEmail()
     {
@@ -157,7 +164,7 @@ class User extends Authenticatable implements MustVerifyEmail
             return true;
         }
 
-        return (bool) $this->is_verified_by_admin;
+        return !is_null($this->email_verified_at);
     }
 
 }

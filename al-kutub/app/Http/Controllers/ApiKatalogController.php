@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Kitab;
 use App\Models\Bookmark;
+use App\Models\CategoryKatalog;
 use Illuminate\Support\Facades\Auth;
 
 class ApiKatalogController extends Controller
@@ -15,26 +16,44 @@ class ApiKatalogController extends Controller
      */
     public function index(Request $request)
     {
-        $kategori = [
-            'aqidah', 'tauhid', 'fiqih', 'hadis', 'tafsir', 'bahasa-arab', 'qowaid-lughah'
-        ];
+        $kategori = CategoryKatalog::getKatalogFilterSlugs();
+        $kategoriLabels = CategoryKatalog::getLabelsForSlugs($kategori);
 
         $perPage = min((int) $request->get('per_page', 20), 50);
         $kitab = Kitab::latest()->paginate($perPage);
-        $bahasa = Kitab::select('bahasa')->distinct()->pluck('bahasa');
+        $bahasa = Kitab::select('bahasa')->distinct()->pluck('bahasa')->map(function($item) {
+            return $item ?? '';
+        });
 
         $bookmarkedIds = [];
         if (Auth::check()) {
             $bookmarkedIds = Auth::user()->bookmarks()->pluck('id_kitab')->toArray();
         }
 
+        // Add null safety to kitab items
+        $kitabItems = collect($kitab->items())->map(function($item) {
+            return [
+                'id_kitab' => (int) ($item->id_kitab ?? 0),
+                'judul' => (string) ($item->judul ?? ''),
+                'penulis' => (string) ($item->penulis ?? ''),
+                'cover' => ($item->cover && $item->cover !== '') ? (string) url('cover/' . $item->cover) : '',
+                'kategori' => (string) ($item->kategori ?? ''),
+                'deskripsi' => (string) ($item->deskripsi ?? ''),
+                'bahasa' => (string) ($item->bahasa ?? ''),
+                'filePdf' => ($item->file_pdf && $item->file_pdf !== '') ? (string) url('pdf/' . $item->file_pdf) : '',
+                'views' => (int) ($item->views ?? 0),
+                'downloads' => (int) ($item->downloads ?? 0),
+            ];
+        });
+
         return response()->json([
             'success' => true,
             'data' => [
-                'kategori' => $kategori,
-                'kitab' => $kitab->items(),
+                'kategori' => $kategori ?? [],
+                'kategori_labels' => $kategoriLabels ?? [],
+                'kitab' => $kitabItems,
                 'bahasa' => $bahasa,
-                'bookmarkedIds' => $bookmarkedIds
+                'bookmarkedIds' => $bookmarkedIds ?? []
             ],
             'pagination' => [
                 'current_page' => $kitab->currentPage(),
@@ -72,14 +91,30 @@ class ApiKatalogController extends Controller
             $bookmarkedIds = Auth::user()->bookmarks()->pluck('id_kitab')->toArray();
         }
 
+        // Add null safety to kitab items
+        $kitabItems = collect($kitab->items())->map(function($item) {
+            return [
+                'id_kitab' => (int) ($item->id_kitab ?? 0),
+                'judul' => (string) ($item->judul ?? ''),
+                'penulis' => (string) ($item->penulis ?? ''),
+                'cover' => ($item->cover && $item->cover !== '') ? (string) url('cover/' . $item->cover) : '',
+                'kategori' => (string) ($item->kategori ?? ''),
+                'deskripsi' => (string) ($item->deskripsi ?? ''),
+                'bahasa' => (string) ($item->bahasa ?? ''),
+                'filePdf' => ($item->file_pdf && $item->file_pdf !== '') ? (string) url('pdf/' . $item->file_pdf) : '',
+                'views' => (int) ($item->views ?? 0),
+                'downloads' => (int) ($item->downloads ?? 0),
+            ];
+        });
+
         return response()->json([
             'success' => true,
             'data' => [
-                'kitab' => $kitab->items(),
-                'bookmarkedIds' => $bookmarkedIds,
+                'kitab' => $kitabItems,
+                'bookmarkedIds' => $bookmarkedIds ?? [],
                 'filter' => [
-                    'kategori' => $kategori,
-                    'bahasa' => $bahasa
+                    'kategori' => $kategori ?? '',
+                    'bahasa' => $bahasa ?? ''
                 ]
             ],
             'pagination' => [

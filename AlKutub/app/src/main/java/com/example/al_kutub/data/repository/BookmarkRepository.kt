@@ -39,10 +39,11 @@ class BookmarkRepository @Inject constructor(
             Log.d(TAG, "📚 Fetching all bookmarks...")
             val response = apiService.getAllBookmarks(getAuthToken())
 
-            if (response.isSuccessful && response.body() != null) {
-                Log.d(TAG, "✅ Successfully fetched ${response.body()?.total} bookmarks")
-                response.body()?.data?.let { offlineSyncRepository.cacheBookmarks(it) }
-                Result.success(response.body()!!)
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                Log.d(TAG, "✅ Successfully fetched ${body.total} bookmarks")
+                offlineSyncRepository.cacheBookmarks(body.data.orEmpty())
+                Result.success(body)
             } else {
                 Log.e(TAG, "❌ Failed to fetch bookmarks: ${response.code()}")
                 val cached = offlineSyncRepository.getCachedBookmarks()
@@ -85,10 +86,11 @@ class BookmarkRepository @Inject constructor(
             Log.d(TAG, "🔄 Toggling bookmark for kitab ID: $idKitab")
             val response = apiService.toggleBookmark(idKitab, getAuthToken())
 
-            if (response.isSuccessful && response.body() != null) {
-                val action = response.body()?.action ?: "unknown"
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                val action = body.action ?: "unknown"
                 Log.d(TAG, "✅ Bookmark toggled: $action")
-                Result.success(response.body()!!)
+                Result.success(body)
             } else {
                 Log.e(TAG, "❌ Failed to toggle bookmark: ${response.code()}")
                 Result.failure(Exception("Failed to toggle bookmark: ${response.message()}"))
@@ -115,9 +117,10 @@ class BookmarkRepository @Inject constructor(
             Log.d(TAG, "➕ Adding bookmark for kitab ID: $idKitab")
             val response = apiService.addBookmark(idKitab, getAuthToken())
 
-            if (response.isSuccessful && response.body() != null) {
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
                 Log.d(TAG, "✅ Bookmark added successfully")
-                Result.success(response.body()!!)
+                Result.success(body)
             } else {
                 Log.e(TAG, "❌ Failed to add bookmark: ${response.code()}")
                 Result.failure(Exception("Failed to add bookmark: ${response.message()}"))
@@ -144,10 +147,11 @@ class BookmarkRepository @Inject constructor(
             Log.d(TAG, "🔍 Checking bookmark status for kitab ID: $idKitab")
             val response = apiService.checkBookmark(idKitab, getAuthToken())
 
-            if (response.isSuccessful && response.body() != null) {
-                val isBookmarked = response.body()?.isBookmarked ?: false
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                val isBookmarked = body.isBookmarked
                 Log.d(TAG, "✅ Bookmark status: $isBookmarked")
-                Result.success(response.body()!!)
+                Result.success(body)
             } else {
                 Log.e(TAG, "❌ Failed to check bookmark: ${response.code()}")
                 Result.failure(Exception("Failed to check bookmark: ${response.message()}"))
@@ -166,9 +170,10 @@ class BookmarkRepository @Inject constructor(
             Log.d(TAG, "🗑️ Deleting bookmark for kitab ID: $idKitab")
             val response = apiService.deleteBookmark(idKitab, getAuthToken())
 
-            if (response.isSuccessful && response.body() != null) {
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
                 Log.d(TAG, "✅ Bookmark deleted successfully")
-                Result.success(response.body()!!)
+                Result.success(body)
             } else {
                 Log.e(TAG, "❌ Failed to delete bookmark: ${response.code()}")
                 Result.failure(Exception("Failed to delete bookmark: ${response.message()}"))
@@ -193,10 +198,11 @@ class BookmarkRepository @Inject constructor(
             Log.d(TAG, "🗑️ Clearing all bookmarks...")
             val response = apiService.clearAllBookmarks(getAuthToken())
 
-            if (response.isSuccessful && response.body() != null) {
-                val deletedCount = response.body()?.deletedCount ?: 0
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                val deletedCount = body.deletedCount ?: 0
                 Log.d(TAG, "✅ Cleared $deletedCount bookmarks")
-                Result.success(response.body()!!)
+                Result.success(body)
             } else {
                 Log.e(TAG, "❌ Failed to clear bookmarks: ${response.code()}")
                 Result.failure(Exception("Failed to clear bookmarks: ${response.message()}"))
@@ -221,9 +227,10 @@ class BookmarkRepository @Inject constructor(
             Log.d(TAG, "📊 Fetching bookmark statistics...")
             val response = apiService.getBookmarkStats(getAuthToken())
 
-            if (response.isSuccessful && response.body() != null) {
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
                 Log.d(TAG, "✅ Successfully fetched bookmark stats")
-                Result.success(response.body()!!)
+                Result.success(body)
             } else {
                 Log.e(TAG, "❌ Failed to fetch stats: ${response.code()}")
                 Result.failure(Exception("Failed to fetch stats: ${response.message()}"))

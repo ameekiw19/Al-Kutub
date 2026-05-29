@@ -26,7 +26,7 @@
             <div class="hist-card" onclick="window.location.href='{{ route('kitab.read', ['id_kitab' => $history->kitab->id_kitab, 'resume' => 1]) }}'">
                 <div class="hist-cover">
                     @if($history->kitab->cover)
-                        <img src="{{ asset('cover/'.$history->kitab->cover) }}" alt="{{ $history->kitab->judul }}">
+                        <img src="{{ asset('cover/'.$history->kitab->cover) }}" alt="{{ $history->kitab->judul }}" loading="lazy">
                     @else
                         <div class="hist-placeholder"><i class="fas fa-book"></i></div>
                     @endif
@@ -34,8 +34,20 @@
                 <div class="hist-info">
                     <h3 class="hist-title">{{ $history->kitab->judul }}</h3>
                     <p class="hist-author">{{ $history->kitab->penulis }}</p>
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div class="hist-meta">
+                            <i class="far fa-clock"></i> {{ $history->last_read_at ? $history->last_read_at->diffForHumans() : 'Baru saja' }}
+                        </div>
+                        <div class="hist-progress-label">{{ $history->progress_percentage }}%</div>
+                    </div>
+
+                    <div class="hist-progress-container">
+                        <div class="hist-progress-bar" style="width: {{ $history->progress_percentage }}%;"></div>
+                    </div>
+                    
                     <div class="hist-meta">
-                        <i class="far fa-clock"></i> {{ $history->last_read_at ? $history->last_read_at->diffForHumans() : 'Baru saja' }}
+                        <i class="fas fa-bookmark"></i> Halaman {{ $history->current_page }} / {{ $history->total_pages ?? '?' }}
                     </div>
                 </div>
                 <div class="hist-action">
@@ -107,8 +119,19 @@
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .hist-meta {
-        font-size: 12px; color: var(--primary-color); font-weight: 600;
+        font-size: 11px; color: var(--light-text); font-weight: 500;
         display: flex; align-items: center; gap: 5px;
+    }
+
+    .hist-progress-container {
+        width: 100%; height: 6px; background: var(--border-color);
+        border-radius: 3px; margin: 8px 0; overflow: hidden;
+    }
+    .hist-progress-bar {
+        height: 100%; background: var(--primary-color); border-radius: 3px;
+    }
+    .hist-progress-label {
+        font-size: 11px; font-weight: 700; color: var(--primary-color);
     }
 
     .hist-action { margin-left: 12px; flex-shrink: 0; }

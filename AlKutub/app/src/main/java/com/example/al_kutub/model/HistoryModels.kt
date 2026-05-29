@@ -46,19 +46,19 @@ data class KitabData(
     @com.google.gson.annotations.SerializedName(value = "id", alternate = ["id_kitab", "idKitab"])
     val id: Int,
     @com.google.gson.annotations.SerializedName("judul")
-    val judul: String,
+    val judul: String? = null,
     @com.google.gson.annotations.SerializedName("penulis")
-    val penulis: String,
+    val penulis: String? = null,
     @com.google.gson.annotations.SerializedName("kategori")
-    val kategori: String,
+    val kategori: String? = null,
     @com.google.gson.annotations.SerializedName("bahasa")
-    val bahasa: String,
+    val bahasa: String? = null,
     @com.google.gson.annotations.SerializedName("cover")
-    val cover: String,
+    val cover: String? = null,
     @com.google.gson.annotations.SerializedName("views")
-    val views: Int,
+    val views: Int = 0,
     @com.google.gson.annotations.SerializedName("downloads")
-    val downloads: Int
+    val downloads: Int = 0
 )
 
 data class HistoryDetailResponse(

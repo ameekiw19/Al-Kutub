@@ -14,15 +14,40 @@ class KitabTranscriptImportService
 {
     public function import(Kitab $kitab, bool $force = false): array
     {
-        $pdfPath = public_path('pdf/' . ltrim((string) $kitab->file_pdf, '/'));
+        $pdfPath = (string) $kitab->file_pdf;
+        $isUrl = filter_var($pdfPath, FILTER_VALIDATE_URL);
+        $tempFile = null;
 
-        if (!is_file($pdfPath)) {
-            throw new RuntimeException('File PDF kitab tidak ditemukan di server.');
+        if ($isUrl) {
+            try {
+                $tempFile = tempnam(sys_get_temp_dir(), 'kitab_pdf_');
+                if (!$tempFile) throw new RuntimeException('Gagal membuat file sementara.');
+                
+                $content = file_get_contents($pdfPath);
+                if (!$content) throw new RuntimeException('Gagal mendownload PDF dari link.');
+                
+                file_put_contents($tempFile, $content);
+                $pdfPath = $tempFile;
+                
+                \Illuminate\Support\Facades\Log::info('Downloaded PDF from URL for transcript processing', [
+                    'url' => $kitab->file_pdf,
+                    'temp_file' => $tempFile
+                ]);
+            } catch (\Exception $e) {
+                if ($tempFile && file_exists($tempFile)) unlink($tempFile);
+                throw new RuntimeException('Gagal memproses PDF dari link: ' . $e->getMessage());
+            }
+        } else {
+            $pdfPath = public_path('pdf/' . ltrim($pdfPath, '/'));
+            if (!is_file($pdfPath)) {
+                throw new RuntimeException('File PDF kitab tidak ditemukan di server.');
+            }
+            if (!is_readable($pdfPath)) {
+                throw new RuntimeException('File PDF kitab tidak dapat dibaca.');
+            }
         }
 
-        if (!is_readable($pdfPath)) {
-            throw new RuntimeException('File PDF kitab tidak dapat dibaca.');
-        }
+        try {
 
         $existingCount = $kitab->transcriptSegments()->count();
         if ($existingCount > 0 && !$force) {
@@ -150,18 +175,23 @@ class KitabTranscriptImportService
             }
         });
 
-        return [
-            'status' => 'imported',
-            'kitab_id' => (int) $kitab->id_kitab,
-            'title' => $kitab->judul,
-            'message' => 'Transcript kitab berhasil digenerate dari PDF.',
-            'page_count' => $pageCount,
-            'page_segments' => count(array_filter($segments, fn (array $segment) => $segment['transcript_type'] === 'page')),
-            'chapter_segments' => count(array_filter($segments, fn (array $segment) => $segment['transcript_type'] === 'chapter')),
-            'summary_segments' => count(array_filter($segments, fn (array $segment) => $segment['transcript_type'] === 'summary')),
-            'toc_segments' => count(array_filter($segments, fn (array $segment) => $segment['transcript_type'] === 'toc')),
-            'total_segments' => count($segments),
-        ];
+            return [
+                'status' => 'imported',
+                'kitab_id' => (int) $kitab->id_kitab,
+                'title' => $kitab->judul,
+                'message' => 'Transcript kitab berhasil digenerate dari PDF.',
+                'page_count' => $pageCount,
+                'page_segments' => count(array_filter($segments, fn (array $segment) => $segment['transcript_type'] === 'page')),
+                'chapter_segments' => count(array_filter($segments, fn (array $segment) => $segment['transcript_type'] === 'chapter')),
+                'summary_segments' => count(array_filter($segments, fn (array $segment) => $segment['transcript_type'] === 'summary')),
+                'toc_segments' => count(array_filter($segments, fn (array $segment) => $segment['transcript_type'] === 'toc')),
+                'total_segments' => count($segments),
+            ];
+        } finally {
+            if ($tempFile && file_exists($tempFile)) {
+                unlink($tempFile);
+            }
+        }
     }
 
     private function buildSegmentRow(Kitab $kitab, array $payload): array

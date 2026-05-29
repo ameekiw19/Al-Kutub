@@ -50,7 +50,8 @@ class DownloadRepository @Inject constructor(
                 // 1. Call API to get file stream
                 val response = apiService.downloadKitab(kitab.idKitab, "Bearer $token")
                 
-                if (!response.isSuccessful || response.body() == null) {
+                val body = response.body()
+                if (!response.isSuccessful || body == null) {
                     return@withContext Result.failure(Exception("Download failed: ${response.message()}"))
                 }
 
@@ -61,7 +62,7 @@ class DownloadRepository @Inject constructor(
                 val file = File(pdfDir, fileName)
 
                 // 3. Save stream to file
-                saveToFile(response.body()!!, file)
+                saveToFile(body, file)
                 
                 // 4. Save metadata to Room Database
                 val entity = DownloadedKitabEntity(

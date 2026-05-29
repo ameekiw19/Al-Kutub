@@ -63,8 +63,8 @@ class EnhancedSearchRepository @Inject constructor(
                 sortOrder = searchFilter.sortOrder.value
             )
 
-            if (response.isSuccessful && response.body() != null) {
-                val body = response.body()!!
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
                 if (saveHistory) {
                     saveSearchToHistory(
                         query = searchFilter.query,
@@ -89,8 +89,9 @@ class EnhancedSearchRepository @Inject constructor(
             }
 
             val response = apiService.getSearchSuggestions(query.trim(), limit = 10)
-            if (response.isSuccessful && response.body() != null) {
-                val items = response.body()!!.data
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                val items = body.data
                 _suggestions.value = items
                 Result.success(items)
             } else {
@@ -114,10 +115,11 @@ class EnhancedSearchRepository @Inject constructor(
 
         return try {
             val response = apiService.getSearchHistory(authHeader(token))
-            if (response.isSuccessful && response.body() != null) {
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
                 val mergedHistory = mergeHistory(
                     localHistory,
-                    response.body()!!.data.map { it.toUiItem() }
+                    body.data.map { it.toUiItem() }
                 )
                 persistLocalSearchHistory(mergedHistory)
                 _searchHistory.value = mergedHistory

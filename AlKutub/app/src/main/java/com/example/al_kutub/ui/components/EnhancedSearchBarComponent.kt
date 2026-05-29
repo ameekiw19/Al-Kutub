@@ -43,6 +43,12 @@ import androidx.compose.ui.unit.dp
 import com.example.al_kutub.model.SearchHistoryUiItem
 import com.example.al_kutub.model.SearchSuggestion
 import com.example.al_kutub.model.SuggestionType
+import androidx.compose.ui.graphics.Color
+
+private val SearchGreen = Color(0xFF1B5E3B)
+private val SearchGold = Color(0xFFC8A951)
+private val SearchPrimary = Color(0xFF1A2E1A)
+private val SearchMuted = Color(0xFF8B8070)
 
 @Composable
 fun EnhancedSearchBarComponent(
@@ -73,7 +79,7 @@ fun EnhancedSearchBarComponent(
                     Icon(
                         imageVector = Icons.Default.Search,
                         contentDescription = "Cari",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = SearchGreen
                     )
                 }
             },
@@ -83,7 +89,7 @@ fun EnhancedSearchBarComponent(
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = "Filter",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = SearchGreen
                         )
                     }
                     if (query.isNotEmpty()) {
@@ -102,8 +108,11 @@ fun EnhancedSearchBarComponent(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearchSubmit(query) }),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                focusedBorderColor = SearchGreen,
+                unfocusedBorderColor = SearchGreen.copy(alpha = 0.3f),
+                cursorColor = SearchGreen,
+                focusedLeadingIconColor = SearchGreen,
+                focusedTrailingIconColor = SearchGreen
             )
         )
 
@@ -137,14 +146,14 @@ fun EnhancedSearchBarComponent(
                                 Text(
                                     text = "Riwayat Pencarian",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = SearchGreen,
+                                    fontWeight = FontWeight.Bold
                                 )
 
                                 Text(
                                     text = "Hapus semua",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = SearchMuted,
                                     modifier = Modifier.clickable(onClick = onClearAllHistory)
                                 )
                             }
@@ -172,8 +181,8 @@ fun EnhancedSearchBarComponent(
                             Text(
                                 text = "Saran Pencarian",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold,
+                                color = SearchGreen,
+                                fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                             )
                         }
@@ -220,8 +229,8 @@ private fun SuggestionItem(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp)
+            tint = SearchGreen,
+            modifier = Modifier.size(18.dp)
         )
 
         Text(
@@ -235,7 +244,10 @@ private fun SuggestionItem(
         )
 
         if (badge != null) {
-            Badge {
+            androidx.compose.material3.Badge(
+                containerColor = SearchGold,
+                contentColor = Color.White
+            ) {
                 Text(badge)
             }
         }

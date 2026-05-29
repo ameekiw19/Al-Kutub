@@ -9,77 +9,22 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
+use Tests\Feature\Concerns\ApiSchemaSetup;
 
 class TwoFactorApiTest extends TestCase
 {
+    use ApiSchemaSetup;
     protected function setUp(): void
     {
         parent::setUp();
 
-        if (!in_array('sqlite', \PDO::getAvailableDrivers(), true)) {
-            $this->markTestSkipped('pdo_sqlite extension is not available in this environment.');
-        }
+        $this->useSqliteMemoryOrSkip();
+        $this->resetTables(['personal_access_tokens', 'two_factor_auths', 'audit_logs', 'users']);
 
-        config([
-            'database.default' => 'sqlite',
-            'database.connections.sqlite.database' => ':memory:',
-        ]);
-
-        DB::purge('sqlite');
-        DB::reconnect('sqlite');
-
-        Schema::dropIfExists('personal_access_tokens');
-        Schema::dropIfExists('two_factor_auths');
-        Schema::dropIfExists('audit_logs');
-        Schema::dropIfExists('users');
-
-        Schema::create('users', function (Blueprint $table) {
-            $table->id();
-            $table->string('username')->unique();
-            $table->string('email')->unique();
-            $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
-            $table->string('role')->default('user');
-            $table->text('deskripsi')->nullable();
-            $table->string('phone')->nullable();
-            $table->rememberToken();
-            $table->timestamps();
-        });
-
-        Schema::create('audit_logs', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('user_id')->nullable();
-            $table->string('action');
-            $table->string('model_type')->nullable();
-            $table->unsignedBigInteger('model_id')->nullable();
-            $table->text('old_values')->nullable();
-            $table->text('new_values')->nullable();
-            $table->string('ip_address')->nullable();
-            $table->text('user_agent')->nullable();
-            $table->timestamp('created_at')->nullable();
-        });
-
-        Schema::create('two_factor_auths', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('user_id')->unique();
-            $table->string('secret_key', 32)->nullable();
-            $table->json('backup_codes')->nullable();
-            $table->timestamp('enabled_at')->nullable();
-            $table->timestamp('last_used_at')->nullable();
-            $table->boolean('is_enabled')->default(false);
-            $table->timestamps();
-        });
-
-        Schema::create('personal_access_tokens', function (Blueprint $table) {
-            $table->id();
-            $table->morphs('tokenable');
-            $table->string('name');
-            $table->string('token', 64)->unique();
-            $table->text('abilities')->nullable();
-            $table->timestamp('last_used_at')->nullable();
-            $table->timestamp('expires_at')->nullable();
-            $table->timestamps();
-        });
+        $this->createUsersTable();
+        $this->createAuditLogsTable();
+        $this->createTwoFactorTable();
+        $this->createPersonalAccessTokensTable();
     }
 
     public function test_login_verify_2fa_accepts_valid_backup_code()

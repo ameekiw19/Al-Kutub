@@ -6,7 +6,7 @@ import com.example.al_kutub.api.ApiService
 import com.example.al_kutub.model.AchievementResponse
 import com.example.al_kutub.model.HistoryItemData
 import com.example.al_kutub.model.HistoryStatsResponse
-import com.example.al_kutub.model.ReadingNotesStatsResponse
+
 import com.example.al_kutub.model.ReadingStats
 import com.example.al_kutub.model.ReadingStreakResponse
 import com.example.al_kutub.utils.SessionManager
@@ -56,18 +56,18 @@ class ReadingStatisticsViewModel @Inject constructor(
                     val historyStatsDeferred = async { apiService.getHistoryStatistics(authHeader) }
                     val streakDeferred = async { apiService.getReadingStreak(authHeader) }
                     val achievementsDeferred = async { apiService.getAchievements(authHeader) }
-                    val notesStatsDeferred = async { apiService.getReadingNotesStats(authHeader) }
+
 
                     val historiesResponse = historiesDeferred.await()
                     val historyStatsResponse = historyStatsDeferred.await()
                     val streakResponse = streakDeferred.await()
                     val achievementsResponse = achievementsDeferred.await()
-                    val notesStatsResponse = notesStatsDeferred.await()
+
 
                     val histories = historiesResponse.body()?.data?.raw_histories.orEmpty()
                     val historyStats = historyStatsResponse.body()?.data
                     val streakData = streakResponse.body()?.data
-                    val notesStats = notesStatsResponse.body()?.data
+
 
                     if (!historiesResponse.isSuccessful && historyStats == null && streakData == null) {
                         _uiState.value = _uiState.value.copy(
@@ -97,11 +97,11 @@ class ReadingStatisticsViewModel @Inject constructor(
                     val readingHabits = linkedMapOf(
                         "Status Streak" to (streakData?.statusMessage ?: "Belum ada streak aktif"),
                         "Rata-rata / Hari" to "${averagePagesPerDay.toInt()} halaman",
-                        "Catatan Dibuat" to "${notesStats?.totalNotes ?: 0} catatan",
                         "Kitab Bulan Ini" to "$thisMonthBooks kitab"
                     )
 
                     val achievements = achievementsResponse.toAchievementLabels()
+                    val recentHistory = histories.take(5)
 
                     _uiState.value = ReadingStatisticsUiState(
                         stats = ReadingStats(
@@ -118,7 +118,8 @@ class ReadingStatisticsViewModel @Inject constructor(
                             achievements = achievements
                         ),
                         isLoading = false,
-                        error = null
+                        error = null,
+                        recentHistory = recentHistory
                     )
                 }
             } catch (e: Exception) {
@@ -199,5 +200,6 @@ class ReadingStatisticsViewModel @Inject constructor(
 data class ReadingStatisticsUiState(
     val stats: ReadingStats = ReadingStats(),
     val isLoading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    val recentHistory: List<HistoryItemData> = emptyList()
 )

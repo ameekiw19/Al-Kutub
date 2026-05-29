@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
@@ -16,6 +17,11 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import com.example.al_kutub.ui.screens.AccountScreen
 import com.example.al_kutub.ui.screens.AchievementsGalleryScreen
 import com.example.al_kutub.ui.screens.BookmarkScreen
@@ -32,9 +38,17 @@ import com.example.al_kutub.ui.screens.EditProfileScreen
 import com.example.al_kutub.ui.screens.ReadingGoalsScreen
 import com.example.al_kutub.ui.screens.ReadingStatisticsScreen
 import com.example.al_kutub.ui.screens.SearchScreen
+import com.example.al_kutub.ui.screens.DiscussionListScreen
+import com.example.al_kutub.ui.screens.DiscussionDetailScreen
+import com.example.al_kutub.ui.screens.CreateDiscussionScreen
+import com.example.al_kutub.ui.screens.SplashScreen
+import com.example.al_kutub.ui.screens.ArticlesScreen
+import com.example.al_kutub.ui.screens.ArticleDetailScreen
 import com.example.al_kutub.ui.screens.TwoFactorVerificationActivity
 import com.example.al_kutub.ui.viewmodel.LoginViewModel
-import com.example.al_kutub.utils.ThemeManager
+import com.google.android.gms.auth.api.signin.GoogleSignIn
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions
+import com.google.android.gms.common.api.ApiException
 
 private const val TAG = "NavigationScreen"
 
@@ -42,18 +56,53 @@ private const val TAG = "NavigationScreen"
 fun Screen(
     navController: NavHostController, 
     innerPadding: PaddingValues = PaddingValues(),
-    themeManager: ThemeManager? = null
+    startDestination: String = AppScreen.Splash.route,
+    isLoggedIn: Boolean = false
 ) {
     NavHost(
         navController = navController, 
-        startDestination = AppScreen.Login.route,
-        modifier = Modifier.padding(innerPadding)
+        startDestination = startDestination,
+        modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+        enterTransition = {
+            fadeIn(animationSpec = tween(350, easing = FastOutSlowInEasing)) +
+            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, animationSpec = tween(350, easing = FastOutSlowInEasing))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(350, easing = FastOutSlowInEasing)) +
+            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Left, animationSpec = tween(350, easing = FastOutSlowInEasing))
+        },
+        popEnterTransition = {
+            fadeIn(animationSpec = tween(350, easing = FastOutSlowInEasing)) +
+            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Right, animationSpec = tween(350, easing = FastOutSlowInEasing))
+        },
+        popExitTransition = {
+            fadeOut(animationSpec = tween(350, easing = FastOutSlowInEasing)) +
+            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, animationSpec = tween(350, easing = FastOutSlowInEasing))
+        }
     ) {
+
+        // ===== SPLASH SCREEN =====
+        composable(AppScreen.Splash.route) {
+            SplashScreen(
+                isLoggedIn = isLoggedIn,
+                onNavigateToHome = {
+                    navController.navigate(AppScreen.Home.route) {
+                        popUpTo(AppScreen.Splash.route) { inclusive = true }
+                    }
+                },
+                onNavigateToLogin = {
+                    navController.navigate(AppScreen.Login.route) {
+                        popUpTo(AppScreen.Splash.route) { inclusive = true }
+                    }
+                }
+            )
+        }
 
         // ===== LOGIN SCREEN =====
         composable(AppScreen.Login.route) {
             val loginViewModel: LoginViewModel = hiltViewModel()
             val context = LocalContext.current
+
             val twoFALauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
             ) { result ->
@@ -61,6 +110,39 @@ fun Screen(
                     navController.navigate(AppScreen.Home.route) {
                         popUpTo(AppScreen.Login.route) { inclusive = true }
                     }
+                }
+            }
+
+            // Google Sign-In setup
+            val googleSignInClient = remember(context) {
+                val gso = GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                    .requestIdToken(context.getString(com.example.al_kutub.R.string.web_client_id))
+                    .requestEmail()
+                    .build()
+                GoogleSignIn.getClient(context, gso)
+            }
+
+            val googleSignInLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+                try {
+                    val task = GoogleSignIn.getSignedInAccountFromIntent(result.data)
+                    val account = task.getResult(ApiException::class.java)
+                    val idToken = account?.idToken
+                    if (!idToken.isNullOrBlank()) {
+                        loginViewModel.loginWithGoogle(
+                            idToken = idToken,
+                            onSuccess = {
+                                navController.navigate(AppScreen.Home.route) {
+                                    popUpTo(AppScreen.Login.route) { inclusive = true }
+                                }
+                            }
+                        )
+                    } else {
+                        Log.e(TAG, "Google Sign-In: idToken is null")
+                    }
+                } catch (e: ApiException) {
+                    Log.e(TAG, "Google Sign-In failed: ${e.statusCode} - ${e.message}")
                 }
             }
 
@@ -81,6 +163,12 @@ fun Screen(
                         putExtra("USERNAME", username)
                     }
                     twoFALauncher.launch(intent)
+                },
+                onGoogleSignIn = {
+                    // Sign out first to always show account picker
+                    googleSignInClient.signOut().addOnCompleteListener {
+                        googleSignInLauncher.launch(googleSignInClient.signInIntent)
+                    }
                 }
             )
         }
@@ -237,6 +325,9 @@ fun Screen(
                 },
                 onNavigateToKitabDetail = { relatedKitabId ->
                     navController.navigate("${AppScreen.KitabDetail.route}/$relatedKitabId")
+                },
+                onNavigateToDiscussion = { id, title ->
+                    navController.navigate("${AppScreen.DiscussionList.route}/$id/$title")
                 }
             )
         }
@@ -252,7 +343,7 @@ fun Screen(
         }
 
         // ===== READING GOALS SCREEN (NEW/UPDATED) =====
-        composable("reading_goals_screen") {
+        composable(AppScreen.ReadingGoals.route) {
             ReadingGoalsScreen(navController = navController)
         }
 
@@ -289,7 +380,6 @@ fun Screen(
             Log.d(TAG, "════════════════════════════════════════")
 
             AccountScreen(
-                themeManager = themeManager!!,
                 onNavigateToLogin = {
                     Log.d(TAG, "Logout - navigating to Login")
                     navController.navigate(AppScreen.Login.route) {
@@ -310,12 +400,18 @@ fun Screen(
                 },
                 onNavigateToKitabDetail = { kitabId ->
                     navController.navigate("${AppScreen.KitabDetail.route}/$kitabId")
+                },
+                onNavigateToReadingGoals = {
+                    navController.navigate(AppScreen.ReadingGoals.route)
+                },
+                onNavigateToReadingStatistics = {
+                    navController.navigate(AppScreen.ReadingStatistics.route)
                 }
             )
         }
 
         // ===== READING STATISTICS SCREEN (NEW) =====
-        composable("reading_statistics_screen") {
+        composable(AppScreen.ReadingStatistics.route) {
             ReadingStatisticsScreen(navController = navController)
         }
 
@@ -359,6 +455,84 @@ fun Screen(
         // ===== ACHIEVEMENTS SCREEN =====
         composable(AppScreen.Achievements.route) {
             AchievementsGalleryScreen(onBack = { navController.popBackStack() })
+        }
+
+        // ===== DISCUSSION LIST SCREEN =====
+        composable(
+            route = "${AppScreen.DiscussionList.route}/{kitabId}/{kitabTitle}",
+            arguments = listOf(
+                navArgument("kitabId") { type = NavType.IntType },
+                navArgument("kitabTitle") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val kitabId = backStackEntry.arguments?.getInt("kitabId") ?: 0
+            val kitabTitle = backStackEntry.arguments?.getString("kitabTitle") ?: ""
+            DiscussionListScreen(
+                kitabId = kitabId,
+                kitabTitle = kitabTitle,
+                onBack = { navController.popBackStack() },
+                onNavigateToDetail = { discussionId ->
+                    navController.navigate("${AppScreen.DiscussionDetail.route}/$discussionId")
+                },
+                onNavigateToCreate = {
+                    navController.navigate("${AppScreen.CreateDiscussion.route}/$kitabId")
+                }
+            )
+        }
+
+        // ===== DISCUSSION DETAIL SCREEN =====
+        composable(
+            route = "${AppScreen.DiscussionDetail.route}/{discussionId}",
+            arguments = listOf(
+                navArgument("discussionId") { type = NavType.IntType }
+            )
+        ) { backStackEntry ->
+            val discussionId = backStackEntry.arguments?.getInt("discussionId") ?: 0
+            DiscussionDetailScreen(
+                discussionId = discussionId,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // ===== CREATE DISCUSSION SCREEN =====
+        composable(
+            route = "${AppScreen.CreateDiscussion.route}/{kitabId}",
+            arguments = listOf(
+                navArgument("kitabId") { type = NavType.IntType }
+            )
+        ) { backStackEntry ->
+            val kitabId = backStackEntry.arguments?.getInt("kitabId") ?: 0
+            CreateDiscussionScreen(
+                kitabId = kitabId,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        // ===== ARTICLES FEED SCREEN =====
+        composable(AppScreen.Articles.route) {
+            ArticlesScreen(
+                onNavigateToDetail = { slug ->
+                    navController.navigate("${AppScreen.ArticleDetail.route}/$slug")
+                }
+            )
+        }
+
+        // ===== ARTICLE DETAIL SCREEN =====
+        composable(
+            route = "${AppScreen.ArticleDetail.route}/{slug}",
+            arguments = listOf(
+                navArgument("slug") { type = NavType.StringType }
+            )
+        ) { backStackEntry ->
+            val slug = backStackEntry.arguments?.getString("slug") ?: ""
+            ArticleDetailScreen(
+                articleSlug = slug,
+                onBack = { navController.popBackStack() },
+                onNavigateToPdf = { kitabId, pdfData ->
+                    val encodedData = java.net.URLEncoder.encode(pdfData, "UTF-8")
+                    navController.navigate("${AppScreen.PdfViewer.route}/$kitabId/$encodedData")
+                }
+            )
         }
     }
 }

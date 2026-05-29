@@ -4,10 +4,10 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.appcompat.app.AppCompatDelegate
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -16,14 +16,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.example.al_kutub.ui.components.AlKutubSplashScreen
 import com.example.al_kutub.ui.components.BottomNav
 import com.example.al_kutub.ui.components.BottomTab
 import com.example.al_kutub.ui.navigation.AppScreen
 import com.example.al_kutub.ui.navigation.Screen
 import com.example.al_kutub.ui.theme.AlKutubTheme
 import com.example.al_kutub.utils.ThemeManager
-import com.example.al_kutub.model.ThemeMode
 import dagger.hilt.android.AndroidEntryPoint
 import android.Manifest
 import android.content.Intent
@@ -32,6 +30,8 @@ import android.content.pm.PackageManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.example.al_kutub.utils.SessionManager
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -39,6 +39,11 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var themeManager: ThemeManager
+
+    @Inject
+    lateinit var sessionManager: SessionManager
+
+    private var isReady = false
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -51,7 +56,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        
+        // Force Light Mode
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+
+        // Keep splash screen visible until we've checked session
+        splashScreen.setKeepOnScreenCondition { !isReady }
         
         // Apply saved theme
         val savedTheme = themeManager.getSavedTheme()
@@ -68,134 +80,128 @@ class MainActivity : ComponentActivity() {
         }
 
         enableEdgeToEdge()
-        setContent {
-            // Collect theme preference from DataStore
-            val themeMode by themeManager.themeMode.collectAsState(initial = savedTheme)
-            val isSystemDark = isSystemInDarkTheme()
-            
-            // Determine dark theme based on mode
-            val isDarkTheme = when (themeMode) {
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
-                ThemeMode.AUTO -> isSystemDark
-            }
+        
+        val isLoggedIn = sessionManager.isLoggedIn()
+        isReady = true
 
-            AlKutubTheme(darkTheme = isDarkTheme) {
-                var showSplash by remember { mutableStateOf(true) }
+        setContent {
+            AlKutubTheme(darkTheme = false) {
+                val navController = rememberNavController()
+                val prefs = getSharedPreferences("AL_KUTUB_PREFS", MODE_PRIVATE)
 
                 LaunchedEffect(Unit) {
-                    delay(2500)
-                    showSplash = false
+                    val pendingKitabId = prefs.getInt("pending_kitab_id", -1)
+                    val openKitabDetail = prefs.getBoolean("open_kitab_detail", false)
+                    val openNotifications = intent?.getBooleanExtra("open_notifications", false) ?: false
+
+                    when {
+                        openKitabDetail && pendingKitabId > 0 -> {
+                            navController.navigate("${AppScreen.KitabDetail.route}/$pendingKitabId")
+                            prefs.edit()
+                                .remove("pending_kitab_id")
+                                .remove("open_kitab_detail")
+                                .apply()
+                        }
+                        openNotifications -> {
+                            navController.navigate(AppScreen.Notifications.route)
+                        }
+                    }
                 }
 
-                if (showSplash) {
-                    AlKutubSplashScreen()
-                } else {
-                    val navController = rememberNavController()
-                    val prefs = getSharedPreferences("AL_KUTUB_PREFS", MODE_PRIVATE)
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = navBackStackEntry?.destination?.route
 
-                    LaunchedEffect(Unit) {
-                        val pendingKitabId = prefs.getInt("pending_kitab_id", -1)
-                        val openKitabDetail = prefs.getBoolean("open_kitab_detail", false)
-                        val openNotifications = intent?.getBooleanExtra("open_notifications", false) ?: false
+                val isKatalogRoute = currentRoute?.startsWith(AppScreen.Katalog.route) == true
+                val isKitabDetailRoute = currentRoute?.startsWith(AppScreen.KitabDetail.route) == true
+                val isArticlesRoute = currentRoute?.startsWith(AppScreen.Articles.route) == true
+                val isArticleDetailRoute = currentRoute?.startsWith(AppScreen.ArticleDetail.route) == true
 
-                        when {
-                            openKitabDetail && pendingKitabId > 0 -> {
-                                navController.navigate("${AppScreen.KitabDetail.route}/$pendingKitabId")
-                                prefs.edit()
-                                    .remove("pending_kitab_id")
-                                    .remove("open_kitab_detail")
-                                    .apply()
-                            }
-                            openNotifications -> {
-                                navController.navigate(AppScreen.Notifications.route)
-                            }
-                        }
+                // Determine active tab based on current route
+                val activeTab = when (currentRoute) {
+                    AppScreen.Home.route -> BottomTab.HOME
+                    AppScreen.Bookmark.route -> BottomTab.BOOKMARK
+                    AppScreen.History.route -> BottomTab.RIWAYAT
+                    AppScreen.Account.route -> BottomTab.AKUN
+                    else -> when {
+                        isKatalogRoute || isKitabDetailRoute -> BottomTab.KATALOG
+                        isArticlesRoute || isArticleDetailRoute -> BottomTab.ARTIKEL
+                        else -> BottomTab.HOME
                     }
+                }
 
-                    val navBackStackEntry by navController.currentBackStackEntryAsState()
-                    val currentRoute = navBackStackEntry?.destination?.route
+                // Show BottomNav on main screens (Home, Katalog, Articles, Bookmark, History, Account)
+                val showBottomBar = currentRoute == AppScreen.Home.route ||
+                    isKatalogRoute ||
+                    isArticlesRoute ||
+                    currentRoute == AppScreen.Bookmark.route ||
+                    currentRoute == AppScreen.History.route ||
+                    currentRoute == AppScreen.Account.route
 
-                    val isKatalogRoute = currentRoute?.startsWith(AppScreen.Katalog.route) == true
-                    val isKitabDetailRoute = currentRoute?.startsWith(AppScreen.KitabDetail.route) == true
-
-                    // Determine active tab based on current route
-                    val activeTab = when (currentRoute) {
-                        AppScreen.Home.route -> BottomTab.HOME
-                        AppScreen.Bookmark.route -> BottomTab.BOOKMARK
-                        AppScreen.History.route -> BottomTab.RIWAYAT
-                        AppScreen.Account.route -> BottomTab.AKUN
-                        else -> when {
-                            isKatalogRoute || isKitabDetailRoute -> BottomTab.KATALOG
-                            else -> BottomTab.HOME
-                        }
-                    }
-
-                    // Show BottomNav on main screens (Home, Katalog, Bookmark, History, Account)
-                    val showBottomBar = currentRoute == AppScreen.Home.route ||
-                        isKatalogRoute ||
-                        currentRoute == AppScreen.Bookmark.route ||
-                        currentRoute == AppScreen.History.route ||
-                        currentRoute == AppScreen.Account.route
-
-                    Scaffold(
-                        modifier = Modifier,
-                        bottomBar = {
-                            if (showBottomBar) {
-                                BottomNav(
-                                    activeTab = activeTab,
-                                    onTabChange = { tab ->
-                                        when (tab) {
-                                            BottomTab.HOME -> {
-                                                navController.navigate(AppScreen.Home.route) {
-                                                    popUpTo(AppScreen.Home.route) { inclusive = true }
-                                                    launchSingleTop = true
-                                                }
-                                            }
-                                            BottomTab.KATALOG -> {
-                                                navController.navigate(AppScreen.Katalog.route) {
-                                                    popUpTo(AppScreen.Home.route) { saveState = true }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                            BottomTab.BOOKMARK -> {
-                                                navController.navigate(AppScreen.Bookmark.route) {
-                                                    popUpTo(AppScreen.Home.route) { saveState = true }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                            BottomTab.RIWAYAT -> {
-                                                navController.navigate(AppScreen.History.route) {
-                                                    popUpTo(AppScreen.Home.route) { saveState = true }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                            BottomTab.AKUN -> {
-                                                navController.navigate(AppScreen.Account.route) {
-                                                    popUpTo(AppScreen.Home.route) { saveState = true }
-                                                    launchSingleTop = true
-                                                    restoreState = true
-                                                }
-                                            }
-                                            // TODO: Implement navigation for other tabs
-                                            else -> {
-                                                // Handle other tabs when implemented
+                Scaffold(
+                    modifier = Modifier,
+                    bottomBar = {
+                        if (showBottomBar) {
+                            BottomNav(
+                                activeTab = activeTab,
+                                onTabChange = { tab ->
+                                    when (tab) {
+                                        BottomTab.HOME -> {
+                                            navController.navigate(AppScreen.Home.route) {
+                                                popUpTo(AppScreen.Home.route) { inclusive = true }
+                                                launchSingleTop = true
                                             }
                                         }
+                                        BottomTab.KATALOG -> {
+                                            navController.navigate(AppScreen.Katalog.route) {
+                                                popUpTo(AppScreen.Home.route) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                        BottomTab.ARTIKEL -> {
+                                            navController.navigate(AppScreen.Articles.route) {
+                                                popUpTo(AppScreen.Home.route) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                        BottomTab.BOOKMARK -> {
+                                            navController.navigate(AppScreen.Bookmark.route) {
+                                                popUpTo(AppScreen.Home.route) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                        BottomTab.RIWAYAT -> {
+                                            navController.navigate(AppScreen.History.route) {
+                                                popUpTo(AppScreen.Home.route) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                        BottomTab.AKUN -> {
+                                            navController.navigate(AppScreen.Account.route) {
+                                                popUpTo(AppScreen.Home.route) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                        // TODO: Implement navigation for other tabs
+                                        else -> {
+                                            // Handle other tabs when implemented
+                                        }
                                     }
-                                )
-                            }
+                                }
+                            )
                         }
-                    ) { innerPadding ->
-                        Screen(
-                            navController = navController,
-                            innerPadding = innerPadding,
-                            themeManager = themeManager
-                        )
                     }
+                ) { innerPadding ->
+                    Screen(
+                        navController = navController,
+                        innerPadding = innerPadding,
+                        startDestination = AppScreen.Splash.route,
+                        isLoggedIn = isLoggedIn
+                    )
                 }
             }
         }

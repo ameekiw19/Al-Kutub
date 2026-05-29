@@ -9,9 +9,6 @@
             <p class="goal-subtitle">Pantau progres halaman, durasi baca, streak, dan pencapaian dalam satu tempat.</p>
         </div>
         <div class="goal-hero-actions">
-            <a href="{{ route('reading-notes.index') }}" class="goal-ghost-btn">
-                <i class="fas fa-sticky-note"></i> Catatan
-            </a>
             <a href="{{ route('reading-statistics.index') }}" class="goal-ghost-btn">
                 <i class="fas fa-chart-line"></i> Statistik
             </a>
@@ -36,10 +33,6 @@
         <div class="goal-summary-card">
             <span class="goal-summary-label">Durasi Baca</span>
             <strong>{{ number_format($summary['minutes_read']) }} menit</strong>
-        </div>
-        <div class="goal-summary-card">
-            <span class="goal-summary-label">Catatan</span>
-            <strong>{{ number_format($summary['notes_count']) }}</strong>
         </div>
     </div>
 

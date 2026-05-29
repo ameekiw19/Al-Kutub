@@ -41,15 +41,15 @@ class AdminKitabController extends Controller
                 'deskripsi' => 'required',
                 'kategori' => 'required|string',
                 'bahasa' => 'required|string|max:100',
-                'file_pdf' => 'required|file|mimes:pdf|max:10240',
-                'cover' => 'required|file|image|mimes:jpeg,png,jpg,webp|max:2048',
+                'file_pdf' => 'required|file|mimes:pdf|max:20480',
+                'cover' => 'required|file|image|mimes:jpeg,png,jpg,webp|max:10240',
             ], [
                 'file_pdf.required' => 'File PDF harus diupload',
                 'file_pdf.mimes' => 'File PDF harus berformat PDF',
-                'file_pdf.max' => 'File PDF maksimal 10MB',
+                'file_pdf.max' => 'File PDF maksimal 20MB',
                 'cover.required' => 'Cover harus diupload',
                 'cover.mimes' => 'Cover harus berformat gambar (JPG/PNG)',
-                'cover.max' => 'Cover maksimal 2MB',
+                'cover.max' => 'Cover maksimal 10MB',
             ]);
 
             Log::info('Validation passed');

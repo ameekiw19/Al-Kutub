@@ -2,15 +2,18 @@ package com.example.al_kutub.utils
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Log
 import com.example.al_kutub.api.ApiConfig
-import com.example.al_kutub.api.ApiService
+import com.example.al_kutub.model.FcmTokenRemoveRequest
 import com.example.al_kutub.model.FcmTokenRequest
+import com.google.firebase.messaging.FirebaseMessaging
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,150 +23,153 @@ class FcmTokenManager @Inject constructor(
     private val sharedPreferences: SharedPreferences,
     private val sessionManager: SessionManager
 ) {
-    
+
     companion object {
         private const val FCM_TOKEN_KEY = "FCM_TOKEN"
         private const val TOKEN_SENT_KEY = "FCM_TOKEN_SENT"
         private const val TAG = "FcmTokenManager"
     }
-    
-    /**
-     * Simpan FCM token dan kirim ke server
-     */
+
     fun saveAndSendToken(token: String) {
-        // Simpan token ke SharedPreferences
         sharedPreferences.edit()
             .putString(FCM_TOKEN_KEY, token)
             .apply()
-        
-        // Kirim token ke server
+
         CoroutineScope(Dispatchers.IO).launch {
             sendTokenToServer(token)
         }
     }
-    
-    /**
-     * Kirim token ke server Laravel dengan retry mechanism
-     */
+
     private suspend fun sendTokenToServer(token: String) {
         val maxRetries = 3
         var retryCount = 0
-        
+
         while (retryCount < maxRetries) {
             try {
-                // Get user token from SessionManager
                 val userToken = sessionManager.getToken()
-                
                 if (userToken == null) {
-                    Log.w(TAG, "User not logged in, skipping token sync")
+                    AppLogger.w(TAG, "User not logged in, skipping token sync")
                     return
                 }
 
                 val apiService = ApiConfig.getApiService(sessionManager)
-                
                 val request = FcmTokenRequest(
                     deviceToken = token,
                     deviceType = "android",
                     appVersion = getAppVersion()
                 )
-                
-                Log.d(TAG, "🔍 FCM Request Debug:")
-                Log.d(TAG, "  - Device token length: ${token.length}")
-                Log.d(TAG, "  - Device Type: ${request.deviceType}")
-                Log.d(TAG, "  - App Version: ${request.appVersion}")
-                Log.d(TAG, "  - Request JSON: ${com.google.gson.Gson().toJson(request)}")
-                
+
+                AppLogger.d(TAG, "Syncing FCM token (length=${token.length})")
+
                 val response = apiService.saveFcmToken(
                     authorization = "Bearer $userToken",
                     request = request
                 )
 
                 if (response.isSuccessful) {
-                    Log.d(TAG, "✅ FCM token sent to server successfully")
                     val responseBody = response.body()
                     if (responseBody?.success == true) {
-                        Log.d(TAG, "Server response: ${responseBody.message}")
                         sharedPreferences.edit()
                             .putBoolean(TOKEN_SENT_KEY, true)
                             .apply()
                     }
-                    return // Success, exit retry loop
+                    AppLogger.d(TAG, "FCM token synced to server")
+                    return
                 } else {
-                    Log.e(TAG, "❌ Failed to send FCM token to server: ${response.code()}")
-                    Log.e(TAG, "Error body: ${response.errorBody()?.string()}")
+                    AppLogger.e(TAG, "Failed to sync FCM token: HTTP ${response.code()}")
                 }
-
             } catch (e: Exception) {
-                Log.e(TAG, "❌ Exception sending FCM token to server (attempt ${retryCount + 1}/$maxRetries)", e)
-                
-                // Check if it's a timeout or network error
-                if (e is java.net.SocketTimeoutException || e is java.net.SocketException) {
+                AppLogger.e(TAG, "FCM token sync attempt ${retryCount + 1}/$maxRetries failed", e)
+
+                if (e is SocketTimeoutException || e is SocketException) {
                     retryCount++
                     if (retryCount < maxRetries) {
-                        // Exponential backoff: 1s, 2s, 4s
                         val delayMs = 1000L * (1 shl (retryCount - 1))
-                        Log.d(TAG, "Retrying FCM token sync in ${delayMs}ms...")
-                        kotlinx.coroutines.delay(delayMs)
+                        AppLogger.d(TAG, "Retrying in ${delayMs}ms...")
+                        delay(delayMs)
                         continue
                     }
                 } else {
-                    // For other exceptions, don't retry
                     break
                 }
             }
         }
-        
+
         if (retryCount >= maxRetries) {
-            Log.e(TAG, "❌ Failed to send FCM token after $maxRetries attempts")
+            AppLogger.e(TAG, "FCM token sync failed after $maxRetries attempts")
         }
     }
-    
-    /**
-     * Get FCM token yang tersimpan
-     */
+
     fun getStoredToken(): String? {
         return sharedPreferences.getString(FCM_TOKEN_KEY, null)
     }
-    
-    /**
-     * Cek apakah token sudah pernah dikirim ke server
-     */
+
     fun isTokenSent(): Boolean {
         return sharedPreferences.getBoolean(TOKEN_SENT_KEY, false)
     }
-    
-    /**
-     * Reset token sent status (untuk saat user logout/login)
-     */
+
     fun resetTokenSentStatus() {
         sharedPreferences.edit()
             .remove(TOKEN_SENT_KEY)
             .apply()
     }
-    
-    /**
-     * Ambil token terbaru dari Firebase dan kirim ke server.
-     * Berguna setelah login/register untuk memastikan server punya token terbaru.
-     */
+
     fun fetchAndSyncToken() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                Log.d(TAG, "Fetching current FCM token for synchronization...")
-                val token = com.google.firebase.messaging.FirebaseMessaging.getInstance().token.await()
+                AppLogger.d(TAG, "Fetching FCM token for sync")
+                val token = FirebaseMessaging.getInstance().token.await()
                 saveAndSendToken(token)
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to fetch FCM token for sync", e)
+                AppLogger.e(TAG, "Failed to fetch FCM token", e)
             }
         }
     }
 
     /**
-     * Get app version
+     * Hapus token di server (masih harus login). Dipanggil sebelum clear session.
      */
+    suspend fun removeTokenFromServer(): Boolean {
+        val deviceToken = getStoredToken() ?: return true
+        val userToken = sessionManager.getToken() ?: return true
+
+        return try {
+            val apiService = ApiConfig.getApiService(sessionManager)
+            val response = apiService.removeFcmToken(
+                authorization = "Bearer $userToken",
+                request = FcmTokenRemoveRequest(deviceToken = deviceToken)
+            )
+            if (response.isSuccessful) {
+                AppLogger.d(TAG, "FCM token removed from server")
+                true
+            } else {
+                AppLogger.e(TAG, "Failed to remove FCM token: HTTP ${response.code()}")
+                false
+            }
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "Error removing FCM token from server", e)
+            false
+        } finally {
+            resetTokenSentStatus()
+        }
+    }
+
+    fun clearLocalFcmToken() {
+        sharedPreferences.edit()
+            .remove(FCM_TOKEN_KEY)
+            .remove(TOKEN_SENT_KEY)
+            .apply()
+    }
+
+    /** Logout: unregister dari server lalu bersihkan penyimpanan lokal. */
+    suspend fun logoutCleanup() {
+        removeTokenFromServer()
+        clearLocalFcmToken()
+    }
+
     private fun getAppVersion(): String {
         return try {
-            val packageManager = context.packageManager
-            val packageInfo = packageManager.getPackageInfo(context.packageName, 0)
+            val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
             packageInfo.versionName ?: "1.0"
         } catch (e: Exception) {
             "1.0"

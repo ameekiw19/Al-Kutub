@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminKitabController;
 use App\Http\Controllers\Register;
@@ -17,7 +18,10 @@ use App\Http\Controllers\AuditController;
 use App\Http\Controllers\AdminCategoryController;
 use App\Http\Controllers\KitabReaderController;
 use App\Http\Controllers\ReadingInsightsController;
-use App\Http\Controllers\ReadingNoteController;
+use App\Http\Controllers\GoogleAuthController;
+use App\Http\Controllers\VerificationController;
+use App\Http\Controllers\AdminDiscussionController;
+
 
 
 /*
@@ -37,6 +41,40 @@ if (app()->environment('local')) {
     });
 }
 
+// ================= API Documentation =================
+Route::get('/api/documentation', function () {
+    return view('api-docs');
+})->name('api.documentation');
+
+// Root URL → Landing Page
+Route::get('/', function () {
+    if (Auth::check()) {
+        $user = Auth::user();
+        return redirect($user->role === 'admin' ? '/admin/home' : '/home');
+    }
+    
+    // Fetch popular books from database
+    $popularBooks = \App\Models\Kitab::published()
+        ->orderBy('views', 'desc')
+        ->limit(4)
+        ->get(['id_kitab', 'judul', 'penulis', 'kategori', 'cover']);
+    
+    // Get statistics from database
+    $stats = [
+        'total_books' => \App\Models\Kitab::published()->count(),
+        'total_users' => \App\Models\User::count(),
+        'total_categories' => \App\Models\Kitab::published()->distinct('kategori')->count('kategori'),
+        'total_languages' => \App\Models\Kitab::published()->distinct('bahasa')->count('bahasa'),
+    ];
+    
+    return view('LandingPage', compact('popularBooks', 'stats'));
+});
+
+// ================= Password Reset (Web) =================
+Route::get('/forgot-password', [App\Http\Controllers\PasswordResetController::class, 'showForgotForm'])->name('password.request');
+Route::post('/forgot-password', [App\Http\Controllers\PasswordResetController::class, 'sendResetLink'])->name('password.email');
+Route::get('/reset-password/{token}', [App\Http\Controllers\PasswordResetController::class, 'showResetForm'])->name('password.reset');
+Route::post('/reset-password', [App\Http\Controllers\PasswordResetController::class, 'resetPassword'])->name('password.update');
 
 //AUTH
 
@@ -58,10 +96,38 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/2fa/manage', [TwoFactorController::class, 'showManage'])->name('2fa.manage');
     Route::post('/2fa/disable', [TwoFactorController::class, 'disable'])->name('2fa.disable');
     Route::post('/2fa/regenerate-backup-codes', [TwoFactorController::class, 'regenerateBackupCodes'])->name('2fa.regenerate-backup-codes');
+
+    // ================== WRITER/PENULIS ROUTES ==================
+    Route::prefix('penulis')->group(function () {
+        Route::get('/daftar', [\App\Http\Controllers\PenulisDashboardController::class, 'apply'])->name('penulis.apply');
+        Route::post('/daftar', [\App\Http\Controllers\PenulisDashboardController::class, 'submitApplication'])->name('penulis.apply.submit');
+        Route::get('/dashboard', [\App\Http\Controllers\PenulisDashboardController::class, 'index'])->name('penulis.dashboard');
+        Route::get('/artikel/tambah', [\App\Http\Controllers\PenulisDashboardController::class, 'create'])->name('penulis.artikel.create');
+        Route::post('/artikel/tambah', [\App\Http\Controllers\PenulisDashboardController::class, 'store'])->name('penulis.artikel.store');
+        Route::get('/artikel/{id}/edit', [\App\Http\Controllers\PenulisDashboardController::class, 'edit'])->name('penulis.artikel.edit');
+        Route::post('/artikel/{id}/edit', [\App\Http\Controllers\PenulisDashboardController::class, 'update'])->name('penulis.artikel.update');
+        Route::delete('/artikel/{id}', [\App\Http\Controllers\PenulisDashboardController::class, 'destroy'])->name('penulis.artikel.destroy');
+        
+        // Writer Notifications
+        Route::post('/notifications/read-all', function () {
+            \App\Models\WriterNotification::where('user_id', auth()->id())
+                ->where('is_read', false)
+                ->update(['is_read' => true]);
+            return redirect()->back()->with('success', 'Semua notifikasi telah ditandai dibaca.');
+        })->name('penulis.notifications.read');
+    });
 });
 
 Route::get('/2fa/verify', [TwoFactorController::class, 'showVerification'])->name('2fa.verify');
 Route::post('/2fa/verify', [TwoFactorController::class, 'verify'])->name('2fa.verify.post');
+
+// ================= Google OAuth Routes =================
+Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('google.login');
+Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('google.callback');
+
+// ================= Email Verification Routes =================
+Route::get('/email/verify/{id}/{hash}', [VerificationController::class, 'verify'])->name('verification.verify.public');
+Route::post('/email/resend', [VerificationController::class, 'resend'])->name('verification.resend');
 
 // ================== ADMIN ROUTE ==================
 Route::middleware(['auth', 'role:admin', 'audit'])->prefix('admin')->group(function () {
@@ -105,7 +171,7 @@ Route::middleware(['auth', 'role:admin', 'audit'])->prefix('admin')->group(funct
     Route::post('kitab/bulk-delete', [AdminKitabController::class, 'bulkDelete'])->name('admin.kitab.bulk-delete');
     Route::get('kitab/bulk-export', [AdminKitabController::class, 'bulkExport'])->name('admin.kitab.bulk-export');
     Route::post('kitab/{id_kitab}/import-transcript', [AdminKitabController::class, 'importTranscript'])->name('admin.kitab.import-transcript');
-    Route::post('kitab/import-transcripts', [AdminKitabController::class, 'bulkImportTranscripts'])->name('admin.kitab.bulk-import-transcripts');
+    Route::post('kitab/bulk-import-transcripts', [AdminKitabController::class, 'bulkImportTranscripts'])->name('admin.kitab.bulk-import-transcripts');
 
     // Manajemen Kitab (legacy routes kept for backward compatibility)
     Route::get('manejemenkitab', [AdminKitabController::class, 'CRUDAdmin'])->name('admin.kitab.legacy-index');
@@ -132,6 +198,13 @@ Route::middleware(['auth', 'role:admin', 'audit'])->prefix('admin')->group(funct
     Route::get('comments', [AdminController::class, 'comments'])->name('admin.comments');
     Route::delete('delete-comment/{id}', [AdminController::class, 'deleteComment'])->name('admin.comments.delete');
 
+    // Manajemen Diskusi (Halaqah)
+    Route::get('discussions', [AdminDiscussionController::class, 'index'])->name('admin.discussions.index');
+    Route::get('discussions/{id}', [AdminDiscussionController::class, 'show'])->name('admin.discussions.show');
+    Route::post('discussions/{id}/toggle-pin', [AdminDiscussionController::class, 'togglePin'])->name('admin.discussions.toggle-pin');
+    Route::delete('discussions/{id}', [AdminDiscussionController::class, 'destroy'])->name('admin.discussions.destroy');
+    Route::delete('discussions/reply/{id}', [AdminDiscussionController::class, 'destroyReply'])->name('admin.discussions.reply.destroy');
+
     // Audit Logs
     Route::get('audit', [AuditController::class, 'index'])->name('admin.audit.index');
     Route::get('audit/{id}', [AuditController::class, 'show'])->name('admin.audit.show');
@@ -139,6 +212,26 @@ Route::middleware(['auth', 'role:admin', 'audit'])->prefix('admin')->group(funct
     Route::get('audit/admin-actions', [AuditController::class, 'adminActionLogs'])->name('admin.audit.admin');
     Route::get('audit/statistics', [AuditController::class, 'statistics'])->name('admin.audit.statistics');
     Route::get('audit/export', [AuditController::class, 'export'])->name('admin.audit.export');
+
+    // Manajemen Persetujuan Penulis & Artikel
+    Route::get('review/penulis', [\App\Http\Controllers\AdminArticleController::class, 'reviewAuthors'])->name('admin.review.penulis');
+    Route::post('review/penulis/{id}/approve', [\App\Http\Controllers\AdminArticleController::class, 'approveAuthor'])->name('admin.review.penulis.approve');
+    Route::post('review/penulis/{id}/reject', [\App\Http\Controllers\AdminArticleController::class, 'rejectAuthor'])->name('admin.review.penulis.reject');
+    Route::get('review/artikel', [\App\Http\Controllers\AdminArticleController::class, 'reviewArticles'])->name('admin.review.artikel');
+    Route::get('review/artikel/{id}', [\App\Http\Controllers\AdminArticleController::class, 'showReviewArticle'])->name('admin.review.artikel.show');
+    Route::post('review/artikel/{id}/approve', [\App\Http\Controllers\AdminArticleController::class, 'approveArticle'])->name('admin.review.artikel.approve');
+    Route::post('review/artikel/{id}/reject', [\App\Http\Controllers\AdminArticleController::class, 'rejectArticle'])->name('admin.review.artikel.reject');
+    
+    // Upload Artikel oleh Admin
+    Route::get('artikel/tambah', [\App\Http\Controllers\AdminArticleController::class, 'createArticle'])->name('admin.artikel.create');
+    Route::post('artikel/tambah', [\App\Http\Controllers\AdminArticleController::class, 'storeArticle'])->name('admin.artikel.store');
+    Route::delete('artikel/{id}', [\App\Http\Controllers\AdminArticleController::class, 'destroy'])->name('admin.artikel.destroy');
+
+    // Manajemen Mutiara Hikmah (Dynamic Quotes)
+    Route::get('mutiara', [\App\Http\Controllers\AdminMutiaraController::class, 'index'])->name('admin.mutiara.index');
+    Route::post('mutiara', [\App\Http\Controllers\AdminMutiaraController::class, 'store'])->name('admin.mutiara.store');
+    Route::put('mutiara/{id}', [\App\Http\Controllers\AdminMutiaraController::class, 'update'])->name('admin.mutiara.update');
+    Route::delete('mutiara/{id}', [\App\Http\Controllers\AdminMutiaraController::class, 'destroy'])->name('admin.mutiara.destroy');
 });
 
 // ================== USER ROUTE ==================
@@ -146,11 +239,19 @@ Route::middleware(['auth', 'role:admin', 'audit'])->prefix('admin')->group(funct
 Route::middleware(['auth', 'role:user'])->group(function () {
     // HOME langsung tanpa prefix
     Route::get('/home', [UserController::class, 'HomeUser'])->name('home');
+    Route::get('/cari-kitab', [UserController::class, 'searchKitab'])->name('search.kitab');
     Route::get('/search-kitabs', [UserController::class, 'searchAjax'])->name('search.ajax');
-
+    
+    // ⭐ Bantuan Routes
+    Route::get('/faq', [UserController::class, 'faq'])->name('help.faq');
+    Route::get('/kontak', [UserController::class, 'kontak'])->name('help.kontak');
+    Route::get('/kebijakan-privasi', [UserController::class, 'kebijakanPrivasi'])->name('help.kebijakan');
 
     Route::get('/kitab/view/{id_kitab}', [UserController::class, 'view'])->name('kitab.view');
+    Route::get('/kitab/{id_kitab}/halaqah', [UserController::class, 'halaqah'])->name('kitab.halaqah');
+    Route::get('/kitab/{id_kitab}/halaqah/thread/{id_discussion}', [UserController::class, 'halaqahThreadJson'])->name('kitab.halaqah.thread');
     Route::get('/kitab/read/{id_kitab}', [KitabReaderController::class, 'show'])->name('kitab.read');
+    Route::get('/kitab/read/{id_kitab}/pdf', [KitabReaderController::class, 'streamPdf'])->name('kitab.read.pdf');
     Route::post('/kitab/read/{id_kitab}/progress', [KitabReaderController::class, 'saveProgress'])->name('kitab.read.progress');
     Route::get('/kitab/read/{id_kitab}/markers', [KitabReaderController::class, 'indexMarkers'])->name('kitab.read.markers.index');
     Route::post('/kitab/read/{id_kitab}/markers', [KitabReaderController::class, 'storeMarker'])->name('kitab.read.markers.store');
@@ -183,13 +284,11 @@ Route::middleware(['auth', 'role:user'])->group(function () {
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
 
-    // Reading Notes
-    Route::get('/reading-notes', [ReadingNoteController::class, 'index'])->name('reading-notes.index');
-    Route::get('/reading-notes/create', [ReadingNoteController::class, 'create'])->name('reading-notes.create');
-    Route::post('/reading-notes', [ReadingNoteController::class, 'store'])->name('reading-notes.store');
-    Route::get('/reading-notes/{id}/edit', [ReadingNoteController::class, 'edit'])->name('reading-notes.edit');
-    Route::put('/reading-notes/{id}', [ReadingNoteController::class, 'update'])->name('reading-notes.update');
-    Route::delete('/reading-notes/{id}', [ReadingNoteController::class, 'destroy'])->name('reading-notes.destroy');
+    // === ARTIKEL ===
+    Route::get('/artikel', [\App\Http\Controllers\ArticleController::class, 'index'])->name('artikel.index');
+    Route::get('/artikel/{slug}', [\App\Http\Controllers\ArticleController::class, 'show'])->name('artikel.show');
+    Route::post('/artikel/{id}/comment', [\App\Http\Controllers\ArticleController::class, 'storeComment'])->name('artikel.comment.store')->middleware('auth');
+    Route::delete('/artikel/comment/{id}', [\App\Http\Controllers\ArticleController::class, 'destroyComment'])->name('artikel.comment.destroy')->middleware('auth');
 
     // Reading Goals & Statistics
     Route::get('/reading-goals', [ReadingInsightsController::class, 'goals'])->name('reading-goals.index');
@@ -200,4 +299,8 @@ Route::middleware(['auth', 'role:user'])->group(function () {
     // My Account
     Route::get('/my-account', [AccountController::class, 'edit'])->name('account.edit');
     Route::put('/my-account/update', [AccountController::class, 'update'])->name('user.update');
+
+    // Discussion Routes (Halaqah)
+    Route::post('/discussion/store', [\App\Http\Controllers\DiscussionController::class, 'store'])->name('discussion.store');
+    Route::post('/discussion/{id}/reply', [\App\Http\Controllers\DiscussionController::class, 'reply'])->name('discussion.reply');
 });

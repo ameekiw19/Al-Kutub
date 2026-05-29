@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.al_kutub.model.HistoryItemData
 import com.example.al_kutub.model.ReadingStats
 import com.example.al_kutub.ui.navigation.AppScreen
 import com.example.al_kutub.ui.theme.SharedColors
@@ -139,6 +140,16 @@ fun ReadingStatisticsScreen(
                             achievements = uiState.stats.achievements,
                             onClick = { navController.navigate(AppScreen.Achievements.route) }
                         )
+                    }
+                    if (uiState.recentHistory.isNotEmpty()) {
+                        item {
+                            RecentReadingSessionsCard(
+                                recentHistory = uiState.recentHistory,
+                                onNavigateToKitab = { kitabId ->
+                                    navController.navigate("kitab_detail_screen/$kitabId")
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -234,9 +245,9 @@ private fun StatItem(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        Text(text = label, fontSize = 12.sp, color = SharedColors.Slate600)
+        Text(text = label ?: "-", fontSize = 12.sp, color = SharedColors.Slate600)
         Text(
-            text = value,
+            text = value ?: "0",
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             color = SharedColors.Slate800
@@ -299,13 +310,13 @@ private fun ReadingStreakCard(
 private fun StreakValue(label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = value,
+            text = value ?: "0",
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
             color = color
         )
         Text(
-            text = label,
+            text = label ?: "-",
             fontSize = 12.sp,
             color = SharedColors.Slate600
         )
@@ -345,7 +356,7 @@ private fun MonthlyProgressCard(monthlyData: Map<String, Int>) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = month,
+                            text = month ?: "-",
                             fontSize = 12.sp,
                             color = SharedColors.Slate600,
                             modifier = Modifier.width(60.dp)
@@ -397,7 +408,7 @@ private fun CategoryDistributionCard(categoryData: Map<String, Int>) {
                     color = SharedColors.Slate600
                 )
             } else {
-                categoryData.entries.forEach { (category, count) ->
+                categoryData.forEach { (category, count) ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -406,7 +417,7 @@ private fun CategoryDistributionCard(categoryData: Map<String, Int>) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = category,
+                            text = category ?: "Kategori",
                             fontSize = 14.sp,
                             color = SharedColors.Slate600,
                             modifier = Modifier.weight(1f)
@@ -415,7 +426,7 @@ private fun CategoryDistributionCard(categoryData: Map<String, Int>) {
                             text = "$count kitab",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = SharedColors.Slate800
+                            color = SharedColors.TealMain
                         )
                     }
                 }
@@ -450,13 +461,13 @@ private fun ReadingHabitsCard(habits: Map<String, String>) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = habit,
+                        text = habit ?: "-",
                         fontSize = 14.sp,
                         color = SharedColors.Slate600,
                         modifier = Modifier.weight(1f)
                     )
                     Text(
-                        text = value,
+                        text = value ?: "-",
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
                         color = SharedColors.TealMain
@@ -508,9 +519,64 @@ private fun AchievementsCard(
                             modifier = Modifier.size(20.dp)
                         )
                         Text(
-                            text = achievement,
+                            text = achievement ?: "Achievement",
                             fontSize = 14.sp,
                             color = SharedColors.Slate600
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentReadingSessionsCard(
+    recentHistory: List<HistoryItemData>,
+    onNavigateToKitab: (Int) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = "Aktivitas Terbaru",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = SharedColors.Slate800
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                recentHistory.forEach { history ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { history.kitab?.id?.let { onNavigateToKitab(it) } },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = history.kitab?.judul?.takeIf { it.isNotBlank() } ?: "Kitab",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = SharedColors.Slate800
+                            )
+                            Text(
+                                text = history.kitab?.kategori?.takeIf { it.isNotBlank() } ?: "Tanpa kategori",
+                                fontSize = 12.sp,
+                                color = SharedColors.Slate600
+                            )
+                        }
+                        Text(
+                            text = "Hal. ${history.current_page ?: 0}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = SharedColors.TealMain
                         )
                     }
                 }

@@ -95,4 +95,11 @@ class History extends Model
         return $query->whereMonth('last_read_at', now()->month)
                     ->whereYear('last_read_at', now()->year);
     }
+    public function getProgressPercentageAttribute()
+    {
+        if ($this->total_pages > 0) {
+            return round(($this->current_page / $this->total_pages) * 100, 1);
+        }
+        return 0;
+    }
 }

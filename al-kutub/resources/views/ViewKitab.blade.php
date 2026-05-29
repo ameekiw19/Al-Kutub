@@ -1,5 +1,17 @@
 @extends('TemplateUser')
 
+@section('meta_tags')
+<meta property="og:title" content="{{ $kitab->judul }} - Al-Kutub" />
+<meta property="og:description" content="{{ Str::limit($kitab->deskripsi, 150) }}" />
+<meta property="og:image" content="{{ asset('cover/' . $kitab->cover) }}" />
+<meta property="og:url" content="{{ request()->url() }}" />
+<meta property="og:type" content="book" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="{{ $kitab->judul }} - Al-Kutub" />
+<meta name="twitter:description" content="{{ Str::limit($kitab->deskripsi, 150) }}" />
+<meta name="twitter:image" content="{{ asset('cover/' . $kitab->cover) }}" />
+@endsection
+
 @section('konten')
 <style>
     /* ============================================
@@ -193,18 +205,21 @@
     }
 
     .btn-action-bookmark {
-        width: 52px;
         height: 52px;
+        padding: 0 20px;
         background: var(--card-bg);
         border: 1.5px solid var(--border-color);
         border-radius: 18px;
         display: flex;
         align-items: center;
         justify-content: center;
+        gap: 8px;
         cursor: pointer;
         transition: 0.3s;
-        font-size: 18px;
+        font-size: 14px;
+        font-weight: 700;
         color: var(--light-text);
+        font-family: 'Poppins', sans-serif;
     }
 
     .btn-action-bookmark.active {
@@ -462,8 +477,17 @@
         align-items: center;
         justify-content: center;
         font-weight: 700;
-        font-size: 16px;
-        flex-shrink: 0;
+        overflow: hidden;
+    }
+
+    .comment-avatar-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .comment-avatar-initial {
+        font-size: 18px;
     }
 
     .review-content { flex: 1; }
@@ -693,6 +717,101 @@
         font-size: 2rem;
     }
 
+    /* Halaqah promo — selaras stats / CTA baca kitab */
+    .halaqah-promo-card {
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+        border: 1px solid var(--border-color);
+    }
+    .halaqah-promo-card::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: linear-gradient(90deg, var(--primary-color), var(--accent-color));
+        border-radius: 20px 20px 0 0;
+    }
+    .halaqah-promo-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        padding-top: 6px;
+    }
+    .halaqah-promo-copy .section-card-title {
+        margin-bottom: 6px;
+    }
+    .halaqah-promo-desc {
+        font-size: 13px;
+        line-height: 1.45;
+        color: var(--text-secondary, #6B5E4E);
+        margin: 0;
+        max-width: 420px;
+    }
+    .halaqah-promo-cta {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 48px;
+        padding: 0 20px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, var(--primary-color), var(--primary-light));
+        color: #fff !important;
+        font-size: 14px;
+        font-weight: 700;
+        text-decoration: none !important;
+        box-shadow: 0 4px 14px rgba(27, 94, 59, 0.28);
+        transition: transform 0.2s, filter 0.2s;
+        font-family: 'Poppins', sans-serif;
+        border: none;
+        flex-shrink: 0;
+    }
+    .halaqah-promo-cta:hover {
+        color: #fff !important;
+        filter: brightness(1.05);
+        transform: translateY(-1px);
+    }
+    .halaqah-promo-stats {
+        margin-top: 14px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(27, 94, 59, 0.06), rgba(200, 169, 81, 0.08));
+        border: 1px solid var(--border-color);
+    }
+    .halaqah-promo-badge {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        font-weight: 800;
+        color: #fff;
+        flex-shrink: 0;
+        background: linear-gradient(135deg, var(--primary-color), var(--primary-light));
+        box-shadow: 0 4px 12px rgba(27, 94, 59, 0.22);
+    }
+    .halaqah-promo-stats strong {
+        display: block;
+        font-size: 14px;
+        font-weight: 800;
+        color: var(--text-color);
+        margin-bottom: 2px;
+    }
+    .halaqah-promo-stats span {
+        font-size: 12px;
+        color: var(--light-text);
+        line-height: 1.4;
+    }
 </style>
 
 <!-- HERO HEADER -->
@@ -756,11 +875,26 @@
     </button>
     <button class="btn-action-bookmark {{ $isBookmarked ? 'active' : '' }}" id="btnBookmark">
         <i class="{{ $isBookmarked ? 'fas' : 'far' }} fa-bookmark"></i>
+        <span>Bookmark</span>
     </button>
     <button class="btn-action-share" id="btnShare2">
         <i class="fas fa-share-alt"></i>
     </button>
 </div>
+
+<!-- READING PROGRESS SECTION -->
+@if(isset($readingProgress) && $readingProgress->current_page > 0)
+<div class="section-card" style="border-left: 4px solid var(--primary-color);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3 class="section-card-title" style="margin-bottom: 0;">Progress Membaca</h3>
+        <span style="font-size: 13px; font-weight: 700; color: var(--primary-color);">{{ $readingProgress->progress_percentage }}%</span>
+    </div>
+    <div style="width: 100%; height: 8px; background: var(--border-color); border-radius: 4px; overflow: hidden; margin-bottom: 10px;">
+        <div style="width: {{ $readingProgress->progress_percentage }}%; height: 100%; background: var(--primary-color); border-radius: 4px;"></div>
+    </div>
+    <p class="desc-text" style="margin: 0;">Terakhir dibaca: Halaman <strong>{{ $readingProgress->current_page }}</strong> dari {{ $readingProgress->total_pages ?? '?' }}</p>
+</div>
+@endif
 
 <!-- ABOUT SECTION -->
 <div class="section-card">
@@ -798,6 +932,26 @@
         <span class="tag-chip">#{{ strtolower($kitab->bahasa ?? 'arab') }}</span>
         <span class="tag-chip">#alkutub</span>
         <span class="tag-chip">#kitab</span>
+    </div>
+</div>
+
+<!-- HALAQAH — halaman chat tersendiri -->
+<div class="section-card halaqah-promo-card" id="halaqah-section">
+    <div class="halaqah-promo-inner">
+        <div class="halaqah-promo-copy">
+            <h3 class="section-card-title">Halaqah Diskusi</h3>
+            <p class="halaqah-promo-desc">Ngobrol tentang isi kitab seperti aplikasi chat — balasan rapi, topik terpisah.</p>
+        </div>
+        <a href="{{ route('kitab.halaqah', $kitab->id_kitab) }}" class="halaqah-promo-cta">
+            <i class="fas fa-comments"></i> Buka Halaqah
+        </a>
+    </div>
+    <div class="halaqah-promo-stats">
+        <div class="halaqah-promo-badge">{{ $discussions->count() }}</div>
+        <div>
+            <strong>{{ $discussions->count() }} topik aktif</strong>
+            <span>Diskusi ada di halaman khusus supaya lebih nyaman dibaca dan dibalas.</span>
+        </div>
     </div>
 </div>
 
@@ -841,7 +995,11 @@
     @forelse($komentar as $komen)
         <div class="review-card">
             <div class="review-avatar">
-                {{ strtoupper(substr($komen->user->username, 0, 1)) }}
+                @if($komen->user->profile_picture)
+                    <img src="{{ url('profile_pictures/' . $komen->user->profile_picture) }}" alt="{{ $komen->user->username }}" class="comment-avatar-img">
+                @else
+                    {{ strtoupper(substr($komen->user->username, 0, 1)) }}
+                @endif
             </div>
             <div class="review-content">
                 <div class="review-header">
@@ -876,7 +1034,7 @@
         <a href="{{ route('kitab.view', $r->id_kitab) }}" class="related-book-card">
             <div class="related-book-cover">
                 @if($r->cover)
-                    <img src="{{ asset('cover/' . $r->cover) }}" alt="{{ $r->judul }}">
+                    <img src="{{ asset('cover/' . $r->cover) }}" alt="{{ $r->judul }}" loading="lazy">
                 @else
                     <div class="placeholder-cover"><i class="fas fa-book"></i></div>
                 @endif

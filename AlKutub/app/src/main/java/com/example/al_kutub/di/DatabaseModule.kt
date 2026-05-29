@@ -8,7 +8,7 @@ import com.example.al_kutub.data.local.MIGRATION_8_9
 import com.example.al_kutub.data.local.MIGRATION_9_10
 import com.example.al_kutub.data.local.dao.CachedBookmarkDao
 import com.example.al_kutub.data.local.dao.CachedHistoryDao
-import com.example.al_kutub.data.local.dao.CachedReadingNoteDao
+
 import com.example.al_kutub.data.local.dao.DownloadTaskDao
 import com.example.al_kutub.data.local.dao.DownloadedKitabDao
 import com.example.al_kutub.data.local.dao.PageBookmarkDao
@@ -33,6 +33,7 @@ object DatabaseModule {
             "alkutub_database"
         )
             .addMigrations(MIGRATION_8_9, MIGRATION_9_10)
+            .fallbackToDestructiveMigration()
             .build()
     }
 
@@ -66,11 +67,7 @@ object DatabaseModule {
         return database.cachedHistoryDao()
     }
 
-    @Provides
-    @Singleton
-    fun provideCachedReadingNoteDao(database: AppDatabase): CachedReadingNoteDao {
-        return database.cachedReadingNoteDao()
-    }
+
 
     @Provides
     @Singleton

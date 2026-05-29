@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
-import android.util.Log
+import com.example.al_kutub.utils.AppLogger
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -84,15 +85,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.al_kutub.model.KitabTranscriptSegment
 import com.example.al_kutub.ui.viewmodel.PageBookmarkUiModel
 import com.example.al_kutub.ui.viewmodel.PageBookmarkViewModel
-import com.example.al_kutub.ui.viewmodel.KitabTranscriptViewModel
 import com.example.al_kutub.ui.viewmodel.ReadingProgressViewModel
-import com.example.al_kutub.utils.arabicText
-import com.example.al_kutub.utils.displayTitle
-import com.example.al_kutub.utils.resolvePageSegments
-import com.example.al_kutub.utils.translationText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -134,7 +129,7 @@ private class PdfDocumentRenderer(
             bitmapCache.evictAll()
 
             fileDescriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-            renderer = PdfRenderer(fileDescriptor!!)
+            renderer = fileDescriptor?.let { PdfRenderer(it) }
             renderer?.pageCount ?: 0
         }
     }
@@ -191,8 +186,7 @@ fun PdfViewerScreen(
     initialPage: Int = 1,
     onBack: () -> Unit,
     readingProgressViewModel: ReadingProgressViewModel = hiltViewModel(),
-    pageBookmarkViewModel: PageBookmarkViewModel = hiltViewModel(),
-    transcriptViewModel: KitabTranscriptViewModel = hiltViewModel()
+    pageBookmarkViewModel: PageBookmarkViewModel = hiltViewModel()
 ) {
     var isNightMode by remember { mutableStateOf(false) }
     var pageCount by remember { mutableIntStateOf(0) }
@@ -203,7 +197,6 @@ fun PdfViewerScreen(
     var resumeDecisionPending by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableIntStateOf(0) }
     var showMarkerSheet by rememberSaveable { mutableStateOf(false) }
-    var showTranscriptSheet by rememberSaveable { mutableStateOf(false) }
     var markerToEdit by remember { mutableStateOf<PageBookmarkUiModel?>(null) }
     var markerEditValue by rememberSaveable { mutableStateOf("") }
     var showJumpDialog by rememberSaveable { mutableStateOf(false) }
@@ -219,21 +212,12 @@ fun PdfViewerScreen(
     val pageBookmarks by pageBookmarkViewModel.bookmarks.collectAsState()
     val markerMessage by pageBookmarkViewModel.message.collectAsState()
     val markerActionsEnabled by pageBookmarkViewModel.isLoggedIn.collectAsState()
-    val transcript by transcriptViewModel.transcript.collectAsState()
+
 
     val documentRenderer = remember(filePath) { PdfDocumentRenderer(filePath) }
-    val markerSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val transcriptSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val currentPageSegments = remember(transcript, currentPage) {
-        transcript?.resolvePageSegments(currentPage).orEmpty()
-    }
-    val currentChapterInfo = remember(transcript, currentPage) {
-        transcript?.chapterMap?.get(currentPage.toString())
-    }
 
     LaunchedEffect(kitabId) {
         pageBookmarkViewModel.bindKitab(kitabId)
-        transcriptViewModel.refresh(kitabId)
     }
 
     LaunchedEffect(markerMessage) {
@@ -275,7 +259,7 @@ fun PdfViewerScreen(
             }
 
             if (openResult == null) {
-                Log.w("PdfViewerScreen", "Open PDF timeout > 6000ms for path=$filePath")
+                AppLogger.w("PdfViewerScreen", "Open PDF timeout > 6000ms for path=$filePath")
                 pdfOpenState = PdfOpenState.Error("Membuka PDF terlalu lama. Coba lagi.")
                 return@LaunchedEffect
             }
@@ -283,7 +267,7 @@ fun PdfViewerScreen(
             openResult
                 .onSuccess { total ->
                     val duration = System.currentTimeMillis() - openStartMillis
-                    Log.d("PdfViewerScreen", "Open PDF success in ${duration}ms, totalPages=$total")
+                    AppLogger.d("PdfViewerScreen", "Open PDF success in ${duration}ms, totalPages=$total")
                     if (total <= 0) {
                         pdfOpenState = PdfOpenState.Error("PDF tidak memiliki halaman yang bisa dibaca.")
                         return@onSuccess
@@ -306,11 +290,11 @@ fun PdfViewerScreen(
                     }
                 }
                 .onFailure { error ->
-                    Log.e("PdfViewerScreen", "Open PDF failure for path=$filePath", error)
+                    AppLogger.e("PdfViewerScreen", "Open PDF failure for path=$filePath", error)
                     pdfOpenState = PdfOpenState.Error(error.message ?: "Gagal membuka PDF.")
                 }
         } catch (e: Exception) {
-            Log.e("PdfViewerScreen", "Unexpected open PDF failure for path=$filePath", e)
+            AppLogger.e("PdfViewerScreen", "Unexpected open PDF failure for path=$filePath", e)
             pdfOpenState = PdfOpenState.Error(e.message ?: "Gagal membuka PDF.")
         }
     }
@@ -409,6 +393,7 @@ fun PdfViewerScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
@@ -435,20 +420,6 @@ fun PdfViewerScreen(
                     }
                 },
                 actions = {
-                    TextButton(
-                        onClick = { showTranscriptSheet = true },
-                        enabled = pdfOpenState is PdfOpenState.Ready && pageCount > 0
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.MenuBook,
-                            contentDescription = null
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Teks",
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
                     TextButton(
                         onClick = openJumpDialog,
                         enabled = pdfOpenState is PdfOpenState.Ready && pageCount > 0
@@ -647,8 +618,7 @@ fun PdfViewerScreen(
 
     if (showMarkerSheet) {
         ModalBottomSheet(
-            onDismissRequest = { showMarkerSheet = false },
-            sheetState = markerSheetState
+            onDismissRequest = { showMarkerSheet = false }
         ) {
             Column(
                 modifier = Modifier
@@ -740,18 +710,6 @@ fun PdfViewerScreen(
         }
     }
 
-    if (showTranscriptSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showTranscriptSheet = false },
-            sheetState = transcriptSheetState
-        ) {
-            ReaderTranscriptSheet(
-                currentPage = currentPage,
-                chapterTitle = currentChapterInfo?.title,
-                segments = currentPageSegments
-            )
-        }
-    }
 
     if (showJumpDialog) {
         AlertDialog(
@@ -851,152 +809,7 @@ fun PdfViewerScreen(
     }
 }
 
-@Composable
-private fun ReaderTranscriptSheet(
-    currentPage: Int,
-    chapterTitle: String?,
-    segments: List<KitabTranscriptSegment>
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Text(
-            text = "Teks Halaman $currentPage",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = chapterTitle?.takeIf { it.isNotBlank() }
-                ?: "Teks utama memakai terjemahan Indonesia, dan teks Arab ditampilkan bila tersedia.",
-            fontSize = 12.sp,
-            color = Color(0xFF6B5E4E)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
 
-        if (segments.isEmpty()) {
-            Surface(
-                color = Color(0xFFF7F4EC),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
-            ) {
-                Text(
-                    text = "Belum ada transcript terstruktur untuk halaman ini. Generate transcript dari panel admin agar bagian per halaman tersusun otomatis.",
-                    color = Color(0xFF6B5E4E),
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(14.dp)
-                )
-            }
-            return
-        }
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(520.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(bottom = 8.dp)
-        ) {
-            items(items = segments, key = { segment -> segment.key ?: segment.id }) { segment ->
-                ReaderTranscriptSegmentCard(
-                    segment = segment
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReaderTranscriptSegmentCard(
-    segment: KitabTranscriptSegment
-) {
-    val translationText = segment.translationText()
-    val arabicText = segment.arabicText()
-    val meta = buildList {
-        if (segment.type.isNotBlank()) {
-            add(segment.type.uppercase())
-        }
-        segment.pageStart?.let { start ->
-            val end = segment.pageEnd
-            add(if (end != null && end != start) "halaman $start-$end" else "halaman $start")
-        }
-    }.joinToString(" • ")
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, Color(0xFFE8E3D5))
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = segment.displayTitle(segment.pageStart),
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFF1A2E1A),
-                    fontSize = 15.sp
-                )
-                if (meta.isNotBlank()) {
-                    Text(
-                        text = meta,
-                        color = Color(0xFF8B8070),
-                        fontSize = 12.sp
-                    )
-                }
-            }
-
-            if (translationText.isNotBlank()) {
-                Text(
-                    text = translationText,
-                    color = Color(0xFF1A2E1A),
-                    fontSize = 14.sp,
-                    lineHeight = 22.sp
-                )
-            } else {
-                Text(
-                    text = "Terjemahan belum tersedia untuk bagian ini.",
-                    color = Color(0xFF8B8070),
-                    fontSize = 13.sp
-                )
-            }
-
-            if (arabicText.isNotBlank()) {
-                Surface(
-                    color = Color(0xFFF7F4EC),
-                    shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Teks Arab",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF6B5E4E)
-                        )
-                        Text(
-                            text = arabicText,
-                            color = Color(0xFF1A2E1A),
-                            textAlign = TextAlign.End,
-                            fontSize = 18.sp,
-                            lineHeight = 30.sp,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun MarkerListItem(
@@ -1082,21 +895,21 @@ private fun PdfPageItem(
             val renderDuration = System.currentTimeMillis() - renderStartMillis
             if (rendered != null) {
                 bitmap = rendered
-                Log.d("PdfViewerScreen", "Rendered page=${pageIndex + 1} in ${renderDuration}ms")
+                AppLogger.d("PdfViewerScreen", "Rendered page=${pageIndex + 1} in ${renderDuration}ms")
             } else {
                 bitmap = null
                 hasError = true
-                Log.w("PdfViewerScreen", "Render timeout page=${pageIndex + 1} (>4000ms)")
+                AppLogger.w("PdfViewerScreen", "Render timeout page=${pageIndex + 1} (>4000ms)")
             }
         } catch (e: CancellationException) {
             // Expected when item leaves composition during fast scroll/navigation.
             bitmap = null
             hasError = false
-            Log.d("PdfViewerScreen", "Render cancelled page=${pageIndex + 1}")
+            AppLogger.d("PdfViewerScreen", "Render cancelled page=${pageIndex + 1}")
         } catch (e: Exception) {
             bitmap = null
             hasError = true
-            Log.e("PdfViewerScreen", "Render failure page=${pageIndex + 1}", e)
+            AppLogger.e("PdfViewerScreen", "Render failure page=${pageIndex + 1}", e)
         }
     }
 
@@ -1106,26 +919,29 @@ private fun PdfPageItem(
     ) {
         when {
             bitmap != null -> {
-                Image(
-                    bitmap = bitmap!!.asImageBitmap(),
-                    contentDescription = "Halaman ${pageIndex + 1}",
-                    modifier = Modifier.fillMaxWidth(),
-                    contentScale = ContentScale.FillWidth,
-                    colorFilter = if (isNightMode) {
-                        androidx.compose.ui.graphics.ColorFilter.colorMatrix(
-                            androidx.compose.ui.graphics.ColorMatrix(
-                                floatArrayOf(
-                                    -1f, 0f, 0f, 0f, 255f,
-                                    0f, -1f, 0f, 0f, 255f,
-                                    0f, 0f, -1f, 0f, 255f,
-                                    0f, 0f, 0f, 1f, 0f
+                val currentBitmap = bitmap // Store in local variable to enable smart cast
+                if (currentBitmap != null) {
+                    Image(
+                        bitmap = currentBitmap.asImageBitmap(),
+                        contentDescription = "Halaman ${pageIndex + 1}",
+                        modifier = Modifier.fillMaxWidth(),
+                        contentScale = ContentScale.FillWidth,
+                        colorFilter = if (isNightMode) {
+                            androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+                                androidx.compose.ui.graphics.ColorMatrix(
+                                    floatArrayOf(
+                                        -1f, 0f, 0f, 0f, 255f,
+                                        0f, -1f, 0f, 0f, 255f,
+                                        0f, 0f, -1f, 0f, 255f,
+                                        0f, 0f, 0f, 1f, 0f
+                                    )
                                 )
                             )
-                        )
-                    } else {
-                        null
-                    }
-                )
+                        } else {
+                            null
+                        }
+                    )
+                }
             }
 
             hasError -> {

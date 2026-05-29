@@ -42,7 +42,10 @@ class TwoFASetupViewModel @Inject constructor(
 
                 val response = twoFactorRepository.setup2FA(token)
                 if (response.isSuccessful && response.body()?.success == true) {
-                    val data = response.body()!!.data
+                    val data = response.body()?.data ?: run {
+                        _uiState.value = TwoFASetupUiState.Error("Data setup 2FA tidak tersedia")
+                        return@launch
+                    }
                     _uiState.value = TwoFASetupUiState.SetupReady(
                         qrCodeUrl = data.qrCodeUrl,
                         secretKey = data.secretKey,
@@ -105,7 +108,10 @@ class TwoFASetupViewModel @Inject constructor(
                     return@launch
                 }
 
-                val statusData = statusResponse.body()!!.data
+                val statusData = statusResponse.body()?.data ?: run {
+                    _manageUiState.value = ManageUiState.Error("Data status 2FA tidak tersedia")
+                    return@launch
+                }
                 if (!statusData.enabled) {
                     _manageUiState.value = ManageUiState.Disabled
                     return@launch

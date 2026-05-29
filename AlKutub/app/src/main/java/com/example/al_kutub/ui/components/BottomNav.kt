@@ -1,5 +1,6 @@
 package com.example.al_kutub.ui.components
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
@@ -40,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,8 +51,9 @@ import com.example.al_kutub.ui.theme.SharedColors
 enum class BottomTab(val id: String, val label: String, val icon: ImageVector) {
     HOME("home", "Beranda", Icons.Default.Home),
     KATALOG("katalog", "Katalog", Icons.AutoMirrored.Filled.LibraryBooks),
-    RIWAYAT("riwayat", "Riwayat", Icons.Default.History),
+    ARTIKEL("artikel", "Artikel", Icons.Default.Book),
     BOOKMARK("bookmark", "Bookmark", Icons.Default.Bookmark),
+    RIWAYAT("riwayat", "Riwayat", Icons.Default.History),
     AKUN("akun", "Akun", Icons.Default.Person)
 }
 
@@ -76,7 +80,8 @@ fun BottomNav(
                 ),
             shape = RoundedCornerShape(26.dp),
             color = SharedColors.White,
-            tonalElevation = 0.dp
+            tonalElevation = 2.dp,
+            shadowElevation = 0.dp
         ) {
             Column(
                 modifier = Modifier
@@ -100,7 +105,7 @@ fun BottomNav(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     BottomTab.values().forEach { tab ->
@@ -125,31 +130,38 @@ fun BottomNavItem(
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val view = LocalView.current
     val iconColor by animateColorAsState(
-        targetValue = if (isActive) SharedColors.TealDark else SharedColors.Slate600,
+        targetValue = if (isActive) Color(0xFF1B5E3B) else Color(0xFF8B8070),
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "bottomNavIconColor"
     )
     val labelColor by animateColorAsState(
-        targetValue = if (isActive) SharedColors.TealDark else SharedColors.Slate600,
+        targetValue = if (isActive) Color(0xFF1B5E3B) else Color(0xFF8B8070),
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "bottomNavLabelColor"
     )
     val containerColor by animateColorAsState(
-        targetValue = if (isActive) SharedColors.TealBackground else Color.Transparent,
+        targetValue = if (isActive) Color(0xFFE8F5E9) else Color.Transparent,
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "bottomNavContainerColor"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (isActive) SharedColors.TealLight.copy(alpha = 0.55f) else Color.Transparent,
+        targetValue = if (isActive) Color(0xFF1B5E3B).copy(alpha = 0.25f) else Color.Transparent,
         animationSpec = spring(stiffness = Spring.StiffnessLow),
         label = "bottomNavBorderColor"
+    )
+    val iconSize by animateDpAsState(
+        targetValue = if (isActive) 24.dp else 20.dp,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "bottomNavIconSize"
     )
     val verticalPadding by animateDpAsState(
         targetValue = if (isActive) 12.dp else 10.dp,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "bottomNavVerticalPadding"
     )
+
 
     Box(
         modifier = modifier
@@ -159,13 +171,16 @@ fun BottomNavItem(
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                    onClick()
+                }
             )
-            .padding(horizontal = 8.dp, vertical = verticalPadding),
+            .padding(horizontal = 2.dp, vertical = verticalPadding),
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = Modifier.widthIn(min = 44.dp),
+            modifier = Modifier.widthIn(min = 40.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -173,14 +188,16 @@ fun BottomNavItem(
                 imageVector = tab.icon,
                 contentDescription = tab.label,
                 tint = iconColor,
-                modifier = Modifier.size(if (isActive) 22.dp else 20.dp)
+                modifier = Modifier.size(iconSize)
             )
 
-            AnimatedVisibility(visible = true) {
+            AnimatedVisibility(visible = isActive) {
                 Text(
                     text = tab.label,
+                    maxLines = 1,
+                    softWrap = false,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
                         color = labelColor
                     ),

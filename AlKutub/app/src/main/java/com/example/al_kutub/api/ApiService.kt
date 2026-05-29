@@ -9,6 +9,8 @@ import com.example.al_kutub.model.*
 import com.example.al_kutub.model.MyRatingResponse
 import com.example.al_kutub.model.RateKitabResponse
 
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -19,6 +21,11 @@ interface ApiService {
     suspend fun loginUser(
         @Field("username") username: String,
         @Field("password") password: String
+    ): Response<LoginResponse>
+
+    @POST("auth/google/token")
+    suspend fun loginWithGoogleToken(
+        @Body request: GoogleTokenRequest
     ): Response<LoginResponse>
 
     @FormUrlEncoded
@@ -40,11 +47,18 @@ interface ApiService {
         @Header("Authorization") authorization: String
     ): Response<AccountResponse>
 
-    // Update profile
-    @PUT("account")
+    // Update profile (multipart: supports foto profil + hapus foto)
+    @Multipart
+    @POST("account")
     suspend fun updateProfile(
         @Header("Authorization") authorization: String,
-        @Body request: UpdateProfileRequest
+        @Part("username") username: RequestBody,
+        @Part("email") email: RequestBody,
+        @Part("deskripsi") deskripsi: RequestBody,
+        @Part("password") password: RequestBody?,
+        @Part("password_confirmation") passwordConfirmation: RequestBody?,
+        @Part profilePicture: MultipartBody.Part?,
+        @Part("remove_profile_picture") removeProfilePicture: RequestBody?
     ): Response<UpdateProfileResponse>
 
     // Get semua riwayat baca (pagination)
@@ -85,11 +99,6 @@ interface ApiService {
         @Path("id_kitab") id: Int
     ): Response<ApiResponse<Kitab>>
 
-    @GET("kitab/{id_kitab}/transcript")
-    suspend fun getKitabTranscript(
-        @Path("id_kitab") id: Int
-    ): Response<ApiResponse<KitabTranscriptPayload>>
-
     @GET("kitab/{id_kitab}/related")
     suspend fun getRelatedKitab(
         @Path("id_kitab") id: Int
@@ -120,6 +129,30 @@ interface ApiService {
         @Body commentRequest: CommentRequest,
         @Header("Authorization") authorization: String
     ): Response<ApiResponse<Comment>>
+
+    // ===== DISCUSSIONS (HALAQAH) =====
+    @GET("kitab/{id_kitab}/discussions")
+    suspend fun getDiscussions(
+        @Path("id_kitab") idKitab: Int
+    ): Response<DiscussionResponse>
+
+    @POST("discussions")
+    suspend fun createDiscussion(
+        @Header("Authorization") authorization: String,
+        @Body request: CreateDiscussionRequest
+    ): Response<CreateDiscussionResponse>
+
+    @GET("discussions/{id_discussion}")
+    suspend fun getDiscussionDetail(
+        @Path("id_discussion") idDiscussion: Int
+    ): Response<DiscussionDetailResponse>
+
+    @POST("discussions/{id_discussion}/reply")
+    suspend fun replyDiscussion(
+        @Header("Authorization") authorization: String,
+        @Path("id_discussion") idDiscussion: Int,
+        @Body request: ReplyDiscussionRequest
+    ): Response<ReplyDiscussionResponse>
 
     // ===== SEARCH =====
     @GET("kitab/search")
@@ -334,6 +367,11 @@ interface ApiService {
         @Body request: FcmTokenRemoveRequest
     ): Response<FcmTokenResponse>
 
+    @GET("fcm/status")
+    suspend fun getFcmIntegrationStatus(
+        @Header("Authorization") authorization: String
+    ): Response<FcmIntegrationStatusResponse>
+
     @POST("fcm/test")
     suspend fun testFcmNotification(
         @Header("Authorization") authorization: String,
@@ -353,48 +391,22 @@ interface ApiService {
         @Header("Authorization") authorization: String
     ): Response<MyRatingResponse>
 
-    // ===== READING NOTES =====
-    @GET("reading-notes")
-    suspend fun getReadingNotes(
-        @Query("kitab_id") kitabId: Int? = null,
-        @Header("Authorization") authorization: String
-    ): Response<ReadingNotesResponse>
-
-    @POST("reading-notes")
-    suspend fun createReadingNote(
-        @Body request: CreateReadingNoteRequest,
-        @Header("Authorization") authorization: String
-    ): Response<ReadingNoteBaseResponse>
-
-    @GET("reading-notes/{noteId}")
-    suspend fun getReadingNote(
-        @Path("noteId") noteId: Int,
-        @Header("Authorization") authorization: String
-    ): Response<ReadingNoteBaseResponse>
-
-    @PUT("reading-notes/{noteId}")
-    suspend fun updateReadingNote(
-        @Path("noteId") noteId: Int,
-        @Body request: UpdateReadingNoteRequest,
-        @Header("Authorization") authorization: String
-    ): Response<ReadingNoteBaseResponse>
-
-    @DELETE("reading-notes/{noteId}")
-    suspend fun deleteReadingNote(
-        @Path("noteId") noteId: Int,
-        @Header("Authorization") authorization: String
-    ): Response<ReadingNoteBaseResponse>
-
-    @GET("reading-notes/stats")
-    suspend fun getReadingNotesStats(
-        @Header("Authorization") authorization: String
-    ): Response<ReadingNotesStatsResponse>
 
     // ===== READING GOALS & STREAK =====
     @GET("reading-goals")
     suspend fun getReadingGoals(
         @Header("Authorization") authorization: String
     ): Response<ReadingGoalsResponse>
+
+    @FormUrlEncoded
+    @PUT("reading-goals/settings")
+    suspend fun updateReadingGoalSettings(
+        @Header("Authorization") authorization: String,
+        @Field("daily_target_minutes") dailyTargetMinutes: Int,
+        @Field("daily_target_pages") dailyTargetPages: Int,
+        @Field("weekly_target_minutes") weeklyTargetMinutes: Int,
+        @Field("weekly_target_pages") weeklyTargetPages: Int
+    ): Response<com.example.al_kutub.model.BaseResponse>
 
     @GET("reading-streak")
     suspend fun getReadingStreak(
@@ -413,22 +425,6 @@ interface ApiService {
         @Header("Authorization") authorization: String
     ): Response<NotificationSettingsResponse>
 
-    // ===== THEME =====
-    @GET("theme")
-    suspend fun getTheme(
-        @Header("Authorization") authorization: String
-    ): Response<ThemeResponse>
-
-    @POST("theme")
-    suspend fun updateTheme(
-        @Body request: ThemeRequest,
-        @Header("Authorization") authorization: String
-    ): Response<ThemeResponse>
-
-    @POST("theme/toggle")
-    suspend fun toggleTheme(
-        @Header("Authorization") authorization: String
-    ): Response<ThemeResponse>
 
     // ===== GAMIFICATION (LEADERBOARD & ACHIEVEMENTS) =====
     @GET("reading-streak/leaderboard")
@@ -524,4 +520,20 @@ interface ApiService {
     suspend fun getAuditStats(
         @Header("Authorization") authorization: String
     ): Response<AuditStatsResponse>
+
+    // ===== ARTICLES / KAJIAN =====
+    @GET("articles")
+    suspend fun getArticles(
+        @Query("kategori") kategori: String? = null,
+        @Query("search") search: String? = null
+    ): Response<ApiResponse<List<Article>>>
+
+    @GET("articles/{idOrSlug}")
+    suspend fun getArticleDetail(
+        @Path("idOrSlug") idOrSlug: String
+    ): Response<ApiResponse<Article>>
+
+    // ===== MUTIARA HIKMAH =====
+    @GET("mutiara-hikmah")
+    suspend fun getMutiaraHikmah(): Response<ApiResponse<List<MutiaraHikmah>>>
 }

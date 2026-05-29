@@ -83,10 +83,24 @@ class HistoryViewModel @Inject constructor(
     fun deleteHistory(historyId: Int) {
         viewModelScope.launch {
             android.util.Log.d("HistoryViewModel", "🗑️ Deleting history with ID: $historyId")
+            
+            // Get the history item before deleting so we know the kitabId to clear from local progress
+            val histories = (historiesState.value as? HistoriesState.Success)?.data?.raw_histories
+            val kitabIdToDelete = histories?.find { it.id == historyId }?.kitab_id
+            
             repository.deleteHistory(historyId)
                 .onSuccess { response ->
                     android.util.Log.d("HistoryViewModel", "✅ History deleted: ${response.message}")
                     showToast(response.message)
+                    
+                    // Clear local reading progress
+                    if (kitabIdToDelete != null) {
+                        val userId = sessionManager.getUserId()
+                        if (userId > 0) {
+                            readingProgressRepository.deleteProgress(userId, kitabIdToDelete)
+                        }
+                    }
+                    
                     // Reload histories to update UI
                     loadHistories()
                 }
@@ -109,6 +123,13 @@ class HistoryViewModel @Inject constructor(
                     val count = response.data?.deleted_count ?: 0
                     android.util.Log.d("HistoryViewModel", "Deleted count: $count")
                     showToast("Semua riwayat telah dihapus ($count item)")
+                    
+                    // Clear all local reading progress
+                    val userId = sessionManager.getUserId()
+                    if (userId > 0) {
+                        readingProgressRepository.clearUserProgress(userId)
+                    }
+                    
                     // Reload histories to update UI
                     loadHistories()
                 }
@@ -193,12 +214,12 @@ class HistoryViewModel @Inject constructor(
                 showToast("Mengunduh kitab untuk melanjutkan baca...")
                 val kitab = Kitab(
                     idKitab = kitabId,
-                    judul = kitabData.judul,
-                    penulis = kitabData.penulis,
-                    kategori = kitabData.kategori,
+                    judul = kitabData.judul ?: "Tanpa Judul",
+                    penulis = kitabData.penulis ?: "Tanpa Penulis",
+                    kategori = kitabData.kategori ?: "Umum",
                     deskripsi = "",
-                    bahasa = kitabData.bahasa,
-                    cover = kitabData.cover,
+                    bahasa = kitabData.bahasa ?: "",
+                    cover = kitabData.cover ?: "",
                     views = kitabData.views,
                     downloads = kitabData.downloads
                 )

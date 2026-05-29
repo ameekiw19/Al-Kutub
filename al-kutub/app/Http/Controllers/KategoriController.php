@@ -12,74 +12,125 @@ class KategoriController extends Controller
 {
     public function index()
     {
-        $kategori = CategoryKatalog::getActiveSlugs();
-        if (empty($kategori)) {
-            $kategori = ['aqidah', 'tauhid', 'fiqih', 'hadis', 'tafsir', 'bahasa-arab'];
-        }
+        $kategori = CategoryKatalog::getKatalogFilterSlugs();
 
         $kitab = Kitab::latest()->paginate(12)->withQueryString();
-        $bahasa = Kitab::select('bahasa')->distinct()->pluck('bahasa');
+
+        $bahasaList = Kitab::query()
+            ->whereNotNull('bahasa')
+            ->where('bahasa', '!=', '')
+            ->distinct()
+            ->orderBy('bahasa')
+            ->pluck('bahasa');
 
         $bookmarkedIds = [];
         if (auth()->check()) {
-            $bookmarkedIds = auth()->user()->bookmarks()->pluck('id_kitab')->toArray();
+            $bookmarkedIds = Bookmark::where('user_id', auth()->id())
+                ->where('bookmark_type', 'kitab')
+                ->pluck('id_kitab')
+                ->toArray();
         }
 
-        return view('Kategori', compact('kategori', 'kitab', 'bahasa', 'bookmarkedIds'));
+        return view('Kategori', compact('kategori', 'kitab', 'bahasaList', 'bookmarkedIds'));
     }
 
     public function filter(Request $request)
     {
-        $kategori = $request->input('kategori');
-        $bahasa = $request->input('bahasa');
-
         $query = Kitab::query();
 
-        if ($kategori) $query->where('kategori', $kategori);
-        if ($bahasa) $query->where('bahasa', $bahasa);
+        $kategori = $request->input('kategori');
+        if ($kategori) {
+            $query->where('kategori', $kategori);
+        }
 
-        $perPage = min((int) $request->get('per_page', 12), 50);
-        $kitab = $query->latest()->paginate($perPage);
+        $bahasa = $request->input('bahasa');
+        if ($bahasa) {
+            $b = trim((string) $bahasa);
+            $query->whereRaw('LOWER(TRIM(bahasa)) = ?', [strtolower($b)]);
+        }
+
+        $qSearch = trim((string) $request->input('q', ''));
+        if ($qSearch !== '') {
+            $query->where(function ($q) use ($qSearch) {
+                $q->where('judul', 'like', '%'.$qSearch.'%')
+                    ->orWhere('penulis', 'like', '%'.$qSearch.'%');
+            });
+        }
+
+        $penulis = trim((string) $request->input('penulis', ''));
+        if ($penulis !== '') {
+            $query->where('penulis', 'like', '%'.$penulis.'%');
+        }
+
+        $sort = $request->input('sort', 'newest');
+        switch ($sort) {
+            case 'oldest':
+                $query->oldest();
+                break;
+            case 'title_asc':
+                $query->orderBy('judul', 'asc');
+                break;
+            case 'title_desc':
+                $query->orderBy('judul', 'desc');
+                break;
+            case 'views':
+                $query->orderBy('views', 'desc');
+                break;
+            case 'downloads':
+                $query->orderBy('downloads', 'desc');
+                break;
+            case 'newest':
+            default:
+                $query->latest();
+                break;
+        }
+
+        $perPage = min(max((int) $request->input('per_page', 12), 6), 48);
+        $kitabPaginator = $query->paginate($perPage)->appends(
+            $request->only(['kategori', 'bahasa', 'q', 'penulis', 'sort', 'per_page'])
+        );
 
         $bookmarkedIds = [];
         if (auth()->check()) {
-            $bookmarkedIds = auth()->user()->bookmarks()->pluck('id_kitab')->toArray();
+            $bookmarkedIds = Bookmark::where('user_id', auth()->id())
+                ->where('bookmark_type', 'kitab')
+                ->pluck('id_kitab')
+                ->toArray();
         }
 
         return response()->json([
-            'kitab' => $kitab->items(),
+            'kitab' => $kitabPaginator->items(),
             'bookmarkedIds' => $bookmarkedIds,
-            'pagination' => [
-                'current_page' => $kitab->currentPage(),
-                'last_page' => $kitab->lastPage(),
-                'per_page' => $kitab->perPage(),
-                'total' => $kitab->total(),
-            ]
+            'pagination_html' => $kitabPaginator->onEachSide(1)->links()->render(),
         ]);
     }
 
-    // 💾 Tambah / hapus bookmark
     public function toggleBookmark($id_kitab)
     {
-        if (!Auth::check()) {
+        if (! Auth::check()) {
             return response()->json(['error' => 'Unauthenticated'], 401);
         }
 
-        $user = Auth::user();
-        $existing = Bookmark::where('id_user', $user->id)
-                            ->where('id_kitab', $id_kitab)
-                            ->first();
+        $userId = Auth::id();
+
+        $existing = Bookmark::where('user_id', $userId)
+            ->where('id_kitab', $id_kitab)
+            ->where('bookmark_type', 'kitab')
+            ->first();
 
         if ($existing) {
             $existing->delete();
+
             return response()->json(['status' => 'removed']);
-        } else {
-            Bookmark::create([
-                'id_user' => $user->id,
-                'id_kitab' => $id_kitab
-            ]);
-            return response()->json(['status' => 'added']);
         }
+
+        Bookmark::create([
+            'user_id' => $userId,
+            'id_kitab' => $id_kitab,
+            'bookmark_type' => 'kitab',
+        ]);
+
+        return response()->json(['status' => 'added']);
     }
 
     // 👁️ Increment view count

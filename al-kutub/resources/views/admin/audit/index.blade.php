@@ -121,30 +121,32 @@
         </div>
 
         <!-- Filters Section -->
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-header bg-white border-0">
-                <h6 class="mb-0"><i class="fas fa-filter me-2"></i>Filter Logs</h6>
+        <div class="card border-0 shadow-lg mb-4 rounded-4 overflow-hidden">
+            <div class="card-header bg-white py-3 border-bottom border-light">
+                <div class="d-flex align-items-center">
+                    <div class="stats-icon bg-light-primary text-primary me-3" style="width: 40px; height: 40px; border-radius: 10px;">
+                        <i class="fas fa-filter"></i>
+                    </div>
+                    <h6 class="mb-0 fw-bold">Filter Aktivitas</h6>
+                </div>
             </div>
-            <div class="card-body">
+            <div class="card-body bg-light-soft p-4">
                 <form method="GET" class="row g-3">
                     <div class="col-md-3">
-                        <label for="action" class="form-label">Action</label>
-                        <select class="form-select" id="action" name="action">
-                            <option value="">All Actions</option>
-                            <option value="login" {{ request('action') == 'login' ? 'selected' : '' }}>Login</option>
-                            <option value="login_failed" {{ request('action') == 'login_failed' ? 'selected' : '' }}>Failed Login</option>
-                            <option value="2fa_enabled" {{ request('action') == '2fa_enabled' ? 'selected' : '' }}>2FA Enabled</option>
-                            <option value="2fa_disabled" {{ request('action') == '2fa_disabled' ? 'selected' : '' }}>2FA Disabled</option>
-                            <option value="kitab_created" {{ request('action') == 'kitab_created' ? 'selected' : '' }}>Kitab Created</option>
-                            <option value="kitab_deleted" {{ request('action') == 'kitab_deleted' ? 'selected' : '' }}>Kitab Deleted</option>
-                            <option value="user_deleted" {{ request('action') == 'user_deleted' ? 'selected' : '' }}>User Deleted</option>
-                            <option value="role_updated" {{ request('action') == 'role_updated' ? 'selected' : '' }}>Role Updated</option>
+                        <label for="action" class="form-label small fw-bold text-muted text-uppercase">Aksi</label>
+                        <select class="form-select border-0 shadow-sm rounded-3" id="action" name="action">
+                            <option value="">Semua Aksi</option>
+                            @foreach($actions ?? [] as $act)
+                                <option value="{{ $act }}" {{ request('action') == $act ? 'selected' : '' }}>
+                                    {{ ucwords(str_replace('_', ' ', $act)) }}
+                                </option>
+                            @endforeach
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <label for="user_id" class="form-label">User</label>
-                        <select class="form-select" id="user_id" name="user_id">
-                            <option value="">All Users</option>
+                        <label for="user_id" class="form-label small fw-bold text-muted text-uppercase">Pengguna</label>
+                        <select class="form-select border-0 shadow-sm rounded-3" id="user_id" name="user_id">
+                            <option value="">Semua Pengguna</option>
                             @foreach($users ?? [] as $user)
                                 <option value="{{ $user->id }}" {{ request('user_id') == $user->id ? 'selected' : '' }}>
                                     {{ $user->username }}
@@ -153,21 +155,20 @@
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <label for="date_from" class="form-label">From</label>
-                        <input type="date" class="form-control" id="date_from" name="date_from" value="{{ request('date_from') }}">
+                        <label for="date_from" class="form-label small fw-bold text-muted text-uppercase">Dari</label>
+                        <input type="date" class="form-control border-0 shadow-sm rounded-3" id="date_from" name="date_from" value="{{ request('date_from') }}">
                     </div>
                     <div class="col-md-2">
-                        <label for="date_to" class="form-label">To</label>
-                        <input type="date" class="form-control" id="date_to" name="date_to" value="{{ request('date_to') }}">
+                        <label for="date_to" class="form-label small fw-bold text-muted text-uppercase">Sampai</label>
+                        <input type="date" class="form-control border-0 shadow-sm rounded-3" id="date_to" name="date_to" value="{{ request('date_to') }}">
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label d-block">&nbsp;</label>
-                        <div class="btn-group w-100">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-filter"></i> Filter
+                    <div class="col-md-2 d-flex align-items-end">
+                        <div class="btn-group w-100 shadow-sm rounded-3 overflow-hidden">
+                            <button type="submit" class="btn btn-primary border-0 py-2">
+                                <i class="fas fa-search me-1"></i>
                             </button>
-                            <a href="{{ route('admin.audit.index') }}" class="btn btn-secondary">
-                                <i class="fas fa-times"></i> Clear
+                            <a href="{{ route('admin.audit.index') }}" class="btn btn-white border-0 py-2" title="Reset">
+                                <i class="fas fa-redo text-muted"></i>
                             </a>
                         </div>
                     </div>
@@ -176,90 +177,104 @@
         </div>
 
         <!-- Audit Logs Table -->
-        <div class="card border-0 shadow-sm">
-            <div class="card-header bg-white border-0">
-                <h6 class="mb-0"><i class="fas fa-history me-2"></i>Audit Logs</h6>
+        <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
+            <div class="card-header bg-white py-4 border-0">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h6 class="mb-0 fw-bold text-dark"><i class="fas fa-list-ul me-2 text-primary"></i>Daftar Log Aktivitas</h6>
+                    <span class="badge bg-light-primary text-primary px-3 py-2 rounded-pill">
+                        Total: {{ $auditLogs->total() }} Records
+                    </span>
+                </div>
             </div>
-            <div class="card-body">
+            <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-hover">
-                        <thead class="table-light">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="bg-light-soft">
                             <tr>
-                                <th>ID</th>
-                                <th>User</th>
-                                <th>Action</th>
-                                <th>Model</th>
-                                <th>IP Address</th>
-                                <th>Date/Time</th>
-                                <th>Details</th>
+                                <th class="ps-4 py-3 text-uppercase small fw-bold text-muted border-0">ID</th>
+                                <th class="py-3 text-uppercase small fw-bold text-muted border-0">User & Info</th>
+                                <th class="py-3 text-uppercase small fw-bold text-muted border-0">Aksi</th>
+                                <th class="py-3 text-uppercase small fw-bold text-muted border-0">Model & Objek</th>
+                                <th class="py-3 text-uppercase small fw-bold text-muted border-0">Network</th>
+                                <th class="py-3 text-uppercase small fw-bold text-muted border-0">Waktu</th>
+                                <th class="pe-4 py-3 text-center text-uppercase small fw-bold text-muted border-0">Opsi</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($auditLogs ?? [] as $log)
+                            @forelse($auditLogs ?? [] as $log)
                                 <tr>
-                                    <td><span class="badge bg-secondary">#{{ $log->id }}</span></td>
+                                    <td class="ps-4">
+                                        <span class="text-muted fw-semibold">#{{ $log->id }}</span>
+                                    </td>
                                     <td>
-                                        @if($log->user)
-                                            <div>
-                                                <strong>{{ $log->user->username }}</strong>
-                                                @if($log->user->role == 'admin')
-                                                    <span class="badge bg-danger ms-1">Admin</span>
-                                                @else
-                                                    <span class="badge bg-primary ms-1">User</span>
-                                                @endif
+                                        <div class="d-flex align-items-center">
+                                            <div class="avatar avatar-sm bg-light-primary rounded-circle me-2 p-1 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
+                                                <i class="fas fa-user text-primary" style="font-size: 0.8rem;"></i>
                                             </div>
-                                            <small class="text-muted">{{ $log->user->email }}</small>
-                                        @else
-                                            <span class="text-muted">System</span>
-                                        @endif
+                                            <div>
+                                                <div class="fw-bold text-dark">{{ $log->user->username ?? 'System' }}</div>
+                                                <div class="text-muted" style="font-size: 0.75rem;">{{ $log->user->email ?? 'Automated Task' }}</div>
+                                            </div>
+                                        </div>
                                     </td>
                                     <td>
                                         @if($log->isSecurityAction())
-                                            <span class="badge bg-danger">{{ $log->action }}</span>
+                                            <span class="badge bg-light-danger text-danger border-0 px-2 py-1 rounded-3">
+                                                <i class="fas fa-shield-alt me-1 small"></i>{{ ucwords(str_replace('_', ' ', $log->action)) }}
+                                            </span>
                                         @elseif($log->isAdminAction())
-                                            <span class="badge bg-warning">{{ $log->action }}</span>
+                                            <span class="badge bg-light-warning text-warning border-0 px-2 py-1 rounded-3">
+                                                <i class="fas fa-user-shield me-1 small"></i>{{ ucwords(str_replace('_', ' ', $log->action)) }}
+                                            </span>
                                         @else
-                                            <span class="badge bg-info">{{ $log->action }}</span>
+                                            <span class="badge bg-light-info text-info border-0 px-2 py-1 rounded-3">
+                                                <i class="fas fa-info-circle me-1 small"></i>{{ ucwords(str_replace('_', ' ', $log->action)) }}
+                                            </span>
                                         @endif
                                     </td>
                                     <td>
                                         @if($log->model_type)
-                                            <small>{{ class_basename($log->model_type) }}</small>
-                                            @if($log->model_id)
-                                                <br><small class="text-muted">#{{ $log->model_id }}</small>
-                                            @endif
+                                            <div class="d-flex align-items-center">
+                                                <span class="badge bg-light text-dark fw-normal border px-2 py-1">
+                                                    {{ class_basename($log->model_type) }}
+                                                </span>
+                                                <span class="ms-2 text-muted small">ID: #{{ $log->model_id }}</span>
+                                            </div>
                                         @else
-                                            <span class="text-muted">-</span>
+                                            <span class="text-muted small">-</span>
                                         @endif
                                     </td>
-                                    <td><small>{{ $log->ip_address }}</small></td>
-                                    <td><small>{{ optional($log->created_at)->format('M d, Y H:i:s') ?? '-' }}</small></td>
                                     <td>
-                                        <a href="{{ route('admin.audit.show', $log->id) }}" class="btn btn-sm btn-outline-primary">
-                                            <i class="fas fa-eye"></i> View
+                                        <div class="text-dark small"><i class="fas fa-network-wired me-1 opacity-50"></i> {{ $log->ip_address }}</div>
+                                    </td>
+                                    <td>
+                                        <div class="text-dark small fw-medium">{{ optional($log->created_at)->format('d M Y') }}</div>
+                                        <div class="text-muted" style="font-size: 0.7rem;">{{ optional($log->created_at)->format('H:i:s') }}</div>
+                                    </td>
+                                    <td class="pe-4 text-center">
+                                        <a href="{{ route('admin.audit.show', $log->id) }}" class="btn btn-sm btn-light-primary rounded-3 px-3">
+                                            Detail
                                         </a>
                                     </td>
                                 </tr>
-                            @endforeach
+                            @empty
+                                <tr>
+                                    <td colspan="7" class="py-5 text-center">
+                                        <div class="py-4">
+                                            <i class="fas fa-history fa-3x text-muted mb-3 opacity-20"></i>
+                                            <h6 class="text-muted">Tidak ada log aktivitas ditemukan</h6>
+                                            <p class="text-muted small">Coba sesuaikan filter pencarian Anda.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
 
-                @if(!($auditLogs ?? false) || $auditLogs->isEmpty())
-                    <div class="text-center py-4">
-                        <i class="fas fa-history fa-3x text-muted mb-3"></i>
-                        <h6 class="text-muted">No audit logs found</h6>
-                        <p class="text-muted">No activities match your filter criteria.</p>
-                    </div>
-                @endif
-
                 <!-- Pagination -->
                 @if(isset($auditLogs) && $auditLogs->hasPages())
-                    <div class="d-flex justify-content-between align-items-center mt-3">
-                        <div>
-                            Showing {{ $auditLogs->firstItem() }} to {{ $auditLogs->lastItem() }} 
-                            of {{ $auditLogs->total() }} entries
-                        </div>
+                    <div class="card-footer bg-white py-4 border-0 d-flex justify-content-center">
                         {{ $auditLogs->links() }}
                     </div>
                 @endif
@@ -286,6 +301,28 @@
     font-size: 1.2rem;
 }
 
+.bg-light-primary { background-color: rgba(68, 161, 148, 0.1); }
+.bg-light-warning { background-color: rgba(255, 193, 7, 0.1); }
+.bg-light-danger { background-color: rgba(220, 53, 69, 0.1); }
+.bg-light-info { background-color: rgba(13, 202, 240, 0.1); }
+.bg-light-soft { background-color: #fcfcfc; }
+
+.text-primary { color: var(--primary-color) !important; }
+.btn-light-primary {
+    background-color: rgba(68, 161, 148, 0.1);
+    color: var(--primary-color);
+    border: none;
+}
+.btn-light-primary:hover {
+    background-color: var(--primary-color);
+    color: white;
+}
+.btn-white {
+    background-color: white;
+    border: 1px solid #eee;
+}
+
+
 .count-up {
     font-size: 1.5rem;
     line-height: 1.2;
@@ -309,6 +346,37 @@
 
 .table-hover tbody tr:hover {
     background-color: rgba(0,0,0,.025);
+}
+
+/* Custom Pagination Styling */
+.pagination {
+    gap: 5px;
+}
+
+.pagination .page-item .page-link {
+    border: none;
+    border-radius: 10px !important;
+    padding: 0.6rem 1rem;
+    color: var(--text-color);
+    background-color: #f8f9fa;
+    font-weight: 500;
+    transition: all 0.2s;
+}
+
+.pagination .page-item.active .page-link {
+    background-color: var(--primary-color) !important;
+    color: white !important;
+    box-shadow: 0 4px 10px rgba(27, 94, 59, 0.2);
+}
+
+.pagination .page-item .page-link:hover:not(.active) {
+    background-color: #e9ecef;
+    color: var(--primary-color);
+}
+
+.pagination .page-item.disabled .page-link {
+    background-color: transparent;
+    opacity: 0.5;
 }
 </style>
 

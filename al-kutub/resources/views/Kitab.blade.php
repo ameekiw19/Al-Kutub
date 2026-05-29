@@ -86,7 +86,7 @@
                     </div>
 
                     <div class="d-flex gap-2 flex-wrap mt-auto">
-                        <a href="{{ asset('pdf/' . $kitab->file_pdf) }}" target="_blank" class="btn btn-primary px-4 py-2 fw-bold shadow-sm rounded-3">
+                        <a href="{{ $kitab->pdf_url }}" target="_blank" class="btn btn-primary px-4 py-2 fw-bold shadow-sm rounded-3">
                             <i class="bi bi-file-earmark-pdf-fill me-2"></i> Preview PDF
                         </a>
                         <a href="{{ route('admin.kitab.edit', ['id_kitab' => $kitab->id_kitab]) }}" class="btn btn-outline-warning px-4 py-2 fw-bold rounded-3">
@@ -105,16 +105,36 @@
     <div class="row">
         <div class="col-lg-8 mb-4">
             <div class="card border-0 shadow-sm rounded-4 h-100 animate-fade-in" style="animation-delay: 0.2s">
-                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-                    <h5 class="fw-bold m-0 text-dark"><i class="bi bi-graph-up text-primary me-2"></i>Tren Aktivitas (30 Hari)</h5>
-                    <div class="dropdown">
-                        <button class="btn btn-sm btn-light border" type="button" data-bs-toggle="dropdown">
-                            <i class="bi bi-calendar3 me-1"></i> Period
-                        </button>
+                <div class="card-header bg-white border-0 py-4 px-4 d-flex justify-content-between align-items-center">
+                    <div>
+                        <h5 class="fw-bold m-0 text-dark">
+                            <i class="bi bi-graph-up text-primary me-2"></i>Tren Aktivitas
+                        </h5>
+                        <p class="text-muted small mb-0 mt-1">Data interaksi dalam 30 hari terakhir</p>
+                    </div>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="d-none d-md-block text-end">
+                            <div class="small text-muted mb-1">Peak: <span class="fw-bold text-dark">{{ count($analytics_data) > 0 ? max($analytics_data) : 0 }} Sesi</span></div>
+                            <span class="badge bg-light-primary text-primary px-3 py-2 rounded-pill border border-primary-subtle">
+                                <i class="bi bi-eye-fill me-1"></i> {{ array_sum($analytics_data) }} Total Sesi
+                            </span>
+                        </div>
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-white border shadow-sm px-3 rounded-3 dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                                <i class="bi bi-calendar-range me-1"></i> 30 Hari
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+                                <li><a class="dropdown-item active" href="#">30 Hari Terakhir</a></li>
+                                <li><a class="dropdown-item disabled" href="#">7 Hari (Coming Soon)</a></li>
+                                <li><a class="dropdown-item disabled" href="#">90 Hari (Coming Soon)</a></li>
+                            </ul>
+                        </div>
                     </div>
                 </div>
-                <div class="card-body">
-                    <canvas id="performanceChart" style="min-height: 350px;"></canvas>
+                <div class="card-body pt-0 px-4 pb-4">
+                    <div style="position: relative; height: 350px;">
+                        <canvas id="performanceChart"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
@@ -201,10 +221,11 @@
     document.addEventListener('DOMContentLoaded', function() {
         const ctx = document.getElementById('performanceChart').getContext('2d');
         
-        // Gradient
-        const gradient = ctx.createLinearGradient(0, 0, 0, 400);
-        gradient.addColorStop(0, 'rgba(68, 161, 148, 0.4)');
-        gradient.addColorStop(1, 'rgba(68, 161, 148, 0.0)');
+        // Premium Gradient
+        const gradient = ctx.createLinearGradient(0, 0, 0, 350);
+        gradient.addColorStop(0, 'rgba(68, 161, 148, 0.25)');
+        gradient.addColorStop(0.5, 'rgba(68, 161, 148, 0.05)');
+        gradient.addColorStop(1, 'rgba(68, 161, 148, 0)');
 
         new Chart(ctx, {
             type: 'line',
@@ -221,36 +242,72 @@
                     pointBackgroundColor: '#fff',
                     pointBorderColor: '#44A194',
                     pointBorderWidth: 2,
-                    pointRadius: 4,
-                    pointHoverRadius: 6
+                    pointRadius: 0, // Hide points by default for cleaner look
+                    pointHoverRadius: 6,
+                    pointHoverBackgroundColor: '#44A194',
+                    pointHoverBorderColor: '#fff',
+                    pointHoverBorderWidth: 3
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                interaction: {
+                    intersect: false,
+                    mode: 'index',
+                },
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        mode: 'index',
-                        intersect: false,
                         backgroundColor: '#fff',
-                        titleColor: '#111',
-                        bodyColor: '#666',
-                        borderColor: '#e2e8f0',
+                        titleColor: '#1e293b',
+                        bodyColor: '#64748b',
+                        titleFont: { size: 13, weight: 'bold', family: "'Poppins', sans-serif" },
+                        bodyFont: { size: 12, family: "'Poppins', sans-serif" },
+                        padding: 12,
+                        borderColor: 'rgba(0,0,0,0.05)',
                         borderWidth: 1,
-                        padding: 10,
-                        displayColors: false
+                        displayColors: false,
+                        cornerRadius: 8,
+                        boxPadding: 4,
+                        callbacks: {
+                            label: function(context) {
+                                return ` ${context.parsed.y} Sesi Membaca`;
+                            }
+                        }
                     }
                 },
                 scales: {
                     y: {
                         beginAtZero: true,
-                        grid: { borderDash: [5, 5], color: '#f1f1f1' },
-                        ticks: { stepSize: 1, color: '#94a3b8' }
+                        grid: { 
+                            drawBorder: false,
+                            color: 'rgba(0,0,0,0.03)',
+                            lineWidth: 1
+                        },
+                        ticks: { 
+                            stepSize: 1, 
+                            color: '#94a3b8',
+                            padding: 10,
+                            font: { size: 11, family: "'Poppins', sans-serif" }
+                        }
                     },
                     x: {
                         grid: { display: false },
-                        ticks: { color: '#94a3b8' }
+                        ticks: { 
+                            color: '#94a3b8',
+                            padding: 10,
+                            font: { size: 11 }
+                        }
+                    }
+                },
+                animations: {
+                    tension: {
+                        duration: 1000,
+                        easing: 'linear',
+                        from: 1,
+                        to: 0.4,
+                        loop: false
                     }
                 }
             }

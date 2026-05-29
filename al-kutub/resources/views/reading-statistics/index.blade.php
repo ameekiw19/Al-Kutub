@@ -12,9 +12,6 @@
             <a href="{{ route('reading-goals.index') }}" class="stats-ghost-btn">
                 <i class="fas fa-bullseye"></i> Goals
             </a>
-            <a href="{{ route('reading-notes.index') }}" class="stats-ghost-btn">
-                <i class="fas fa-sticky-note"></i> Catatan
-            </a>
         </div>
     </div>
 
@@ -59,10 +56,6 @@
                     <div class="stats-mini-card">
                         <span>Kitab bulan ini</span>
                         <strong>{{ number_format($thisMonthBooks) }}</strong>
-                    </div>
-                    <div class="stats-mini-card">
-                        <span>Catatan baca</span>
-                        <strong>{{ number_format($notesCount) }}</strong>
                     </div>
                     <div class="stats-mini-card">
                         <span>Goal selesai</span>

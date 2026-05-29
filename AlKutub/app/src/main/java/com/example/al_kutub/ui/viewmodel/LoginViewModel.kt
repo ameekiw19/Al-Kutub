@@ -2,6 +2,7 @@ package com.example.al_kutub.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.al_kutub.data.repository.GoogleAuthRepository
 import com.example.al_kutub.data.repository.LoginRepository
 import com.example.al_kutub.data.repository.OfflineSyncRepository
 import com.example.al_kutub.model.LoginResponse
@@ -16,6 +17,7 @@ import javax.inject.Inject
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val repository: LoginRepository,
+    private val googleAuthRepository: GoogleAuthRepository,
     private val sessionManager: SessionManager,
     private val fcmTokenManager: FcmTokenManager,
     private val offlineSyncRepository: OfflineSyncRepository
@@ -122,6 +124,7 @@ class LoginViewModel @Inject constructor(
                     }
                     sessionManager.saveUserId(data.id)
                     sessionManager.saveUsername(data.username)
+                    sessionManager.saveProfilePicture(data.profilePicture)
 
                     fcmTokenManager.fetchAndSyncToken()
                     triggerPostLoginSync()
@@ -148,6 +151,51 @@ class LoginViewModel @Inject constructor(
 
     fun clearError() {
         _error.value = null
+    }
+
+    fun loginWithGoogle(
+        idToken: String,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            _isLoading.value = true
+            _error.value = null
+
+            try {
+                val result = googleAuthRepository.loginWithGoogle(idToken)
+                result.onSuccess { loginResponse ->
+                    _isLoading.value = false
+                    val data = loginResponse.data
+
+                    val token = data.token
+                    if (token.isNullOrBlank()) {
+                        _error.value = "Token login tidak ditemukan"
+                        return@onSuccess
+                    }
+
+                    _token.value = token
+                    sessionManager.saveToken(token)
+                    data.refreshToken?.takeIf { it.isNotBlank() }?.let { refresh ->
+                        sessionManager.saveRefreshToken(refresh)
+                    } ?: run {
+                        sessionManager.clearRefreshToken()
+                    }
+                    sessionManager.saveUserId(data.id)
+                    sessionManager.saveUsername(data.username)
+                    sessionManager.saveProfilePicture(data.profilePicture)
+
+                    fcmTokenManager.fetchAndSyncToken()
+                    triggerPostLoginSync()
+                    onSuccess()
+                }.onFailure { exception ->
+                    _error.value = exception.message ?: "Login dengan Google gagal"
+                    _isLoading.value = false
+                }
+            } catch (e: Exception) {
+                _error.value = "Terjadi kesalahan: ${e.message}"
+                _isLoading.value = false
+            }
+        }
     }
 
     private fun triggerPostLoginSync() {

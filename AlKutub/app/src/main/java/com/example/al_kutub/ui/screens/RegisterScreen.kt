@@ -3,6 +3,7 @@ package com.example.al_kutub.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,6 +57,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -64,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.al_kutub.ui.viewmodel.RegisterViewModel
+import com.example.al_kutub.R
 import kotlin.math.roundToInt
 
 private val RegisterBackground = Color(0xFFFAFAF5)
@@ -352,7 +356,8 @@ private fun RegisterHeader(onNavigateBack: (() -> Unit)?) {
                     colors = listOf(RegisterHeaderStart, RegisterHeaderMid, RegisterHeaderEnd)
                 )
             )
-            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 64.dp)
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 64.dp)
     ) {
         RegisterHeaderPattern()
 
@@ -380,14 +385,13 @@ private fun RegisterHeader(onNavigateBack: (() -> Unit)?) {
                     modifier = Modifier
                         .size(54.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(RegisterGold.copy(alpha = 0.2f)),
+                        .background(RegisterGold.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.MenuBook,
+                    Image(
+                        painter = painterResource(id = R.drawable.al_kutub_symbol),
                         contentDescription = "Logo",
-                        tint = RegisterGold,
-                        modifier = Modifier.size(30.dp)
+                        modifier = Modifier.size(42.dp)
                     )
                 }
 
@@ -395,13 +399,13 @@ private fun RegisterHeader(onNavigateBack: (() -> Unit)?) {
 
                 Column {
                     Text(
-                        text = "KitabKu",
+                        text = "Al-Kutub",
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 22.sp
                     )
                     Text(
-                        text = "Perpustakaan Kitab Ulama Digital",
+                        text = "Plat Form Kitab Ulama Digital",
                         color = Color.White.copy(alpha = 0.72f),
                         fontSize = 12.sp
                     )

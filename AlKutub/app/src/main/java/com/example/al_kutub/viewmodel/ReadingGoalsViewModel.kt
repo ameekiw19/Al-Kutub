@@ -51,10 +51,12 @@ class ReadingGoalsViewModel @Inject constructor(
                     val goalsDeferred = async { apiService.getReadingGoals(authHeader) }
                     val historyStatsDeferred = async { apiService.getHistoryStatistics(authHeader) }
                     val streakDeferred = async { apiService.getReadingStreak(authHeader) }
+                    val historiesDeferred = async { apiService.getHistories(authHeader) }
 
                     val goalsResponse = goalsDeferred.await()
                     val historyStatsResponse = historyStatsDeferred.await()
                     val streakResponse = streakDeferred.await()
+                    val historiesResponse = historiesDeferred.await()
 
                     if (!goalsResponse.isSuccessful || goalsResponse.body()?.success != true) {
                         _uiState.value = _uiState.value.copy(
@@ -64,7 +66,14 @@ class ReadingGoalsViewModel @Inject constructor(
                         return@coroutineScope
                     }
 
-                    val goalsData = goalsResponse.body()!!.data
+                    val goalsData = goalsResponse.body()?.data ?: run {
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            error = "Data target membaca tidak tersedia."
+                        )
+                        return@coroutineScope
+                    }
+                    
                     val goals = listOf(
                         goalsData.dailyGoal.toUiModel(),
                         goalsData.weeklyGoal.toUiModel()
@@ -73,6 +82,7 @@ class ReadingGoalsViewModel @Inject constructor(
                     val totalBooksRead = historyStatsResponse.body().safeTotalBooksRead()
                     val totalPagesRead = goals.maxOfOrNull { it.completedBooks } ?: 0
                     val streakMessage = streakResponse.safeStatusMessage()
+                    val recentHistory = historiesResponse.body()?.data?.raw_histories?.take(5) ?: emptyList()
 
                     _uiState.value = ReadingGoalsUiState(
                         goals = goals,
@@ -80,7 +90,14 @@ class ReadingGoalsViewModel @Inject constructor(
                         error = null,
                         totalBooksRead = totalBooksRead,
                         totalPagesRead = totalPagesRead,
-                        streakMessage = streakMessage
+                        streakMessage = streakMessage,
+                        currentSettings = GoalSettings(
+                            dailyTargetMinutes = goalsData.dailyGoal.targetMinutes,
+                            dailyTargetPages = goalsData.dailyGoal.targetPages,
+                            weeklyTargetMinutes = goalsData.weeklyGoal.targetMinutes,
+                            weeklyTargetPages = goalsData.weeklyGoal.targetPages
+                        ),
+                        recentHistory = recentHistory
                     )
                 }
             } catch (e: Exception) {
@@ -90,6 +107,63 @@ class ReadingGoalsViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    fun updateGoalSettings(
+        dailyTargetMinutes: Int,
+        dailyTargetPages: Int,
+        weeklyTargetMinutes: Int,
+        weeklyTargetPages: Int
+    ) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(isUpdatingSettings = true, settingsError = null)
+
+            try {
+                val token = sessionManager.getToken()
+                if (token.isNullOrBlank()) {
+                    _uiState.value = _uiState.value.copy(
+                        isUpdatingSettings = false,
+                        settingsError = "Silakan login terlebih dahulu."
+                    )
+                    return@launch
+                }
+
+                val authHeader = "Bearer $token"
+
+                // Call the API to update settings
+                val response = apiService.updateReadingGoalSettings(
+                    authHeader,
+                    dailyTargetMinutes,
+                    dailyTargetPages,
+                    weeklyTargetMinutes,
+                    weeklyTargetPages
+                )
+
+                if (response.isSuccessful && response.body()?.success == true) {
+                    _uiState.value = _uiState.value.copy(
+                        isUpdatingSettings = false,
+                        settingsError = null,
+                        settingsSuccess = true
+                    )
+                    // Reload goals to get updated data
+                    loadReadingGoals()
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isUpdatingSettings = false,
+                        settingsError = response.body()?.message ?: "Gagal memperbarui target."
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    isUpdatingSettings = false,
+                    settingsError = e.localizedMessage ?: "Terjadi kesalahan saat memperbarui target."
+                )
+            }
+        }
+    }
+
+    fun clearSettingsSuccess() {
+        _uiState.value = _uiState.value.copy(settingsSuccess = false)
     }
 
     private fun ReadingGoalApiItem.toUiModel(): ReadingGoal {
@@ -138,5 +212,17 @@ data class ReadingGoalsUiState(
     val error: String? = null,
     val totalBooksRead: Int = 0,
     val totalPagesRead: Int = 0,
-    val streakMessage: String = ""
+    val streakMessage: String = "",
+    val currentSettings: GoalSettings = GoalSettings(),
+    val isUpdatingSettings: Boolean = false,
+    val settingsError: String? = null,
+    val settingsSuccess: Boolean = false,
+    val recentHistory: List<com.example.al_kutub.model.HistoryItemData> = emptyList()
+)
+
+data class GoalSettings(
+    val dailyTargetMinutes: Int = 30,
+    val dailyTargetPages: Int = 10,
+    val weeklyTargetMinutes: Int = 210,
+    val weeklyTargetPages: Int = 70
 )

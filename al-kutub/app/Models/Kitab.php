@@ -42,6 +42,24 @@ class Kitab extends Model
         'updated_at' => 'datetime'
     ];
 
+    public function getPdfUrlAttribute()
+    {
+        if (filter_var($this->file_pdf, FILTER_VALIDATE_URL)) {
+            return $this->file_pdf;
+        }
+        
+        return asset('pdf/' . $this->file_pdf);
+    }
+
+    public function getCoverUrlAttribute()
+    {
+        if (filter_var($this->cover, FILTER_VALIDATE_URL)) {
+            return $this->cover;
+        }
+        
+        return asset('cover/' . $this->cover);
+    }
+
     // ===== RELATIONSHIPS =====
     public function ratings()
     {

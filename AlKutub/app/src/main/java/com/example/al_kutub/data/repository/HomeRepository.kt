@@ -3,6 +3,7 @@ package com.example.al_kutub.data.repository
 import com.example.al_kutub.api.ApiService
 import com.example.al_kutub.model.UiKitab
 import com.example.al_kutub.model.SearchResponse
+import com.example.al_kutub.model.MutiaraHikmah
 import com.example.al_kutub.utils.toUiKitab
 
 import javax.inject.Inject
@@ -65,6 +66,19 @@ class HomeRepository @Inject constructor(private val api: ApiService) {
                 } else {
                     Result.failure(Exception("Search response is null"))
                 }
+            } else {
+                Result.failure(Exception("Error ${response.code()}: ${response.message()}"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchMutiaraQuotes(): Result<List<MutiaraHikmah>> {
+        return try {
+            val response = api.getMutiaraHikmah()
+            if (response.isSuccessful) {
+                Result.success(response.body()?.data ?: emptyList())
             } else {
                 Result.failure(Exception("Error ${response.code()}: ${response.message()}"))
             }

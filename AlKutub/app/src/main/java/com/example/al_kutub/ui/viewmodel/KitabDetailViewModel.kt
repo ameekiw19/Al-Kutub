@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.SavedStateHandle // 1. PASTIKAN SavedStateHandle DI-IMPORT
 import androidx.lifecycle.viewModelScope
+import com.example.al_kutub.api.ApiConfig
 import com.example.al_kutub.data.repository.KitabDetailRepository
 import com.example.al_kutub.data.repository.HistoryRepository
+import com.example.al_kutub.data.repository.ReadingProgressRepository
 import com.example.al_kutub.model.ApiResponse
 import com.example.al_kutub.model.Comment
 import com.example.al_kutub.model.Kitab
@@ -22,6 +24,7 @@ import javax.inject.Inject
 class KitabDetailViewModel @Inject constructor(
     private val repository: KitabDetailRepository,
     private val historyRepository: HistoryRepository,
+    private val readingProgressRepository: ReadingProgressRepository,
     private val downloadRepository: com.example.al_kutub.data.repository.DownloadRepository,
     private val sessionManager: SessionManager,
     @ApplicationContext private val context: Context,
@@ -110,9 +113,11 @@ class KitabDetailViewModel @Inject constructor(
                         val kitab = response.data
                         if (kitab != null) {
                             _uiState.value = KitabDetailUiState.Success(kitab)
+                            val finalCoverUrl = ApiConfig.getCoverUrl(kitab.cover)
                             android.util.Log.d("KitabDetailViewModel", "✅ KITAB LOADED SUCCESSFULLY")
                             android.util.Log.d("KitabDetailViewModel", "📖 Kitab Title: ${kitab.judul}")
-                            android.util.Log.d("KitabDetailViewModel", "� Kitab ID: ${kitab.idKitab}")
+                            android.util.Log.d("KitabDetailViewModel", "🖼️ Raw Cover: ${kitab.cover}")
+                            android.util.Log.d("KitabDetailViewModel", "🌐 Final Cover URL: $finalCoverUrl")
                             android.util.Log.d("KitabDetailViewModel", "📖 Kitab PDF: ${kitab.filePdf}")
                             android.util.Log.d("KitabDetailViewModel", "========================================")
                             
@@ -298,7 +303,37 @@ class KitabDetailViewModel @Inject constructor(
      * Add kitab to reading history (initial load)
      */
     private fun addToHistory(kitabId: Int) {
-        saveReadingProgress(page = 1) // Save initial history starting from page 1
+        viewModelScope.launch {
+            val userId = sessionManager.getUserId()
+            if (userId > 0) {
+                // Get local progress to avoid resetting it on server
+                val local = readingProgressRepository.getProgress(userId, kitabId)
+                val lastPage = local?.lastPageRead
+                val totalPages = local?.totalPages
+
+                // SET IMMEDIATELY TO FIX RACE CONDITION
+                if (lastPage != null && lastPage > 0) {
+                    _lastPageRead.value = lastPage
+                }
+
+                android.util.Log.d("KitabDetailViewModel", "📜 Adding to history (preserving progress): $lastPage/$totalPages")
+
+                historyRepository.addOrUpdateHistory(
+                    kitabId = kitabId,
+                    currentPage = lastPage,
+                    totalPages = totalPages
+                ).onSuccess { response ->
+                    response.data?.current_page?.let { page ->
+                        // Only update if server returned a page > local page, or if we didn't have one
+                        if (page > _lastPageRead.value || lastPage == null) {
+                            _lastPageRead.value = page
+                        }
+                    }
+                }
+            } else {
+                historyRepository.addOrUpdateHistory(kitabId)
+            }
+        }
     }
 
     private fun loadRelatedKitabs(idKitab: Int) {

@@ -66,10 +66,10 @@
                                 <a href="{{ route('admin.categories.edit', $cat->id) }}" class="btn btn-sm btn-light-warning text-warning" title="Edit">
                                     <i class="bi bi-pencil-square"></i>
                                 </a>
-                                <form action="{{ route('admin.categories.destroy', $cat->id) }}" method="POST" class="d-inline" onsubmit="return confirm('Yakin hapus kategori ini?');">
+                                <form action="{{ route('admin.categories.destroy', $cat->id) }}" method="POST" class="d-inline swal-delete-form">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-light-danger text-danger" title="Hapus">
+                                    <button type="button" class="btn btn-sm btn-light-danger text-danger btn-swal-delete" title="Hapus">
                                         <i class="bi bi-trash"></i>
                                     </button>
                                 </form>
@@ -91,4 +91,30 @@
         @endif
     </div>
 </section>
+
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.btn-swal-delete').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            var form = this.closest('.swal-delete-form');
+            Swal.fire({
+                icon: 'warning',
+                title: 'Hapus Kategori?',
+                text: 'Yakin hapus kategori ini? Tindakan tidak dapat dibatalkan.',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, Hapus',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                reverseButtons: true
+            }).then(function(result) {
+                if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
+        });
+    });
+});
+</script>
 @endsection

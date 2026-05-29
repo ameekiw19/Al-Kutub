@@ -34,6 +34,9 @@ data class LoginResponse(
 
     val verificationToken: String?
         get() = data.verificationToken
+
+    val profilePicture: String?
+        get() = data.profilePicture
 }
 
 data class LoginData(
@@ -45,6 +48,8 @@ data class LoginData(
     val role: String,
     @SerializedName("email")
     val email: String,
+    @SerializedName("profile_picture")
+    val profilePicture: String? = null,
     @SerializedName("token")
     val token: String? = null,
     @SerializedName("refresh_token")

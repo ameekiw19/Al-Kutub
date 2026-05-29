@@ -25,8 +25,9 @@ class KatalogRepository @Inject constructor(
                 sortBy = sortBy,
                 sortOrder = sortOrder
             )
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                Result.success(body)
             } else {
                 Result.failure(Exception("Failed to get katalog: ${response.message()}"))
             }
@@ -52,8 +53,9 @@ class KatalogRepository @Inject constructor(
                 sortOrder = sortOrder,
                 perPage = perPage
             )
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                Result.success(body)
             } else {
                 Result.failure(Exception("Failed to filter katalog: ${response.message()}"))
             }
@@ -61,125 +63,4 @@ class KatalogRepository @Inject constructor(
             Result.failure(e)
         }
     }
-
-//    /**
-//     * Toggle bookmark (add/remove)
-//     * POST /api/bookmark/{id_kitab}
-//     * Requires authentication token
-//     */
-//    suspend fun toggleBookmark(
-//        idKitab: Int,
-//        token: String
-//    ): Result<BookmarkResponse> {
-//        return try {
-//            val response = apiService.toggleBookmark(idKitab, "Bearer $token")
-//            if (response.isSuccessful && response.body() != null) {
-//                Result.success(response.body()!!)
-//            } else {
-//                Result.failure(Exception("Failed to toggle bookmark: ${response.message()}"))
-//            }
-//        } catch (e: Exception) {
-//            Result.failure(e)
-//        }
-//    }
-//
-//    /**
-//     * Increment view count
-//     * POST /api/kitab/{id_kitab}/view
-//     * Requires authentication token
-//     */
-//    suspend fun incrementView(
-//        idKitab: Int,
-//        token: String
-//    ): Result<ViewResponse> {
-//        return try {
-//            val response = apiService.incrementView(idKitab, "Bearer $token")
-//            if (response.isSuccessful && response.body() != null) {
-//                Result.success(response.body()!!)
-//            } else {
-//                Result.failure(Exception("Failed to increment view: ${response.message()}"))
-//            }
-//        } catch (e: Exception) {
-//            Result.failure(e)
-//        }
-//    }
-//
-//    /**
-//     * Get katalog with Flow for reactive updates
-//     * Useful untuk LiveData/StateFlow di ViewModel
-//     */
-//    fun getKatalogFlow(): Flow<Result<KatalogResponse>> = flow {
-//        try {
-//            val response = apiService.getKatalog()
-//            if (response.isSuccessful && response.body() != null) {
-//                emit(Result.success(response.body()!!))
-//            } else {
-//                emit(Result.failure(Exception("Failed to get katalog: ${response.message()}")))
-//            }
-//        } catch (e: Exception) {
-//            emit(Result.failure(e))
-//        }
-//    }
-//
-//    /**
-//     * Filter kitab with Flow
-//     */
-//    fun filterKitabFlow(
-//        kategori: String? = null,
-//        bahasa: String? = null
-//    ): Flow<Result<FilterResponse>> = flow {
-//        try {
-//            val response = apiService.filterKitab(kategori, bahasa)
-//            if (response.isSuccessful && response.body() != null) {
-//                emit(Result.success(response.body()!!))
-//            } else {
-//                emit(Result.failure(Exception("Failed to filter kitab: ${response.message()}")))
-//            }
-//        } catch (e: Exception) {
-//            emit(Result.failure(e))
-//        }
-//    }
-//
-//    /**
-//     * Check if kitab is bookmarked
-//     * Helper function untuk cek status bookmark
-//     */
-//    fun isBookmarked(idKitab: Int, bookmarkedIds: List<Int>): Boolean {
-//        return bookmarkedIds.contains(idKitab)
-//    }
-//
-//    /**
-//     * Get filtered kitab list by category
-//     * Helper function untuk filter lokal
-//     */
-//    fun getKitabByCategory(kitabList: List<Kitab>, category: String): List<Kitab> {
-//        return if (category.equals("Semua", ignoreCase = true)) {
-//            kitabList
-//        } else {
-//            kitabList.filter { it.category.equals(category, ignoreCase = true) }
-//        }
-//    }
-//
-//    /**
-//     * Get filtered kitab list by language
-//     * Helper function untuk filter lokal
-//     */
-//    fun getKitabByLanguage(kitabList: List<Kitab>, language: String): List<Kitab> {
-//        return kitabList.filter { it.language.equals(language, ignoreCase = true) }
-//    }
-//
-//    /**
-//     * Search kitab by title or author
-//     * Helper function untuk search
-//     */
-//    fun searchKitab(kitabList: List<Kitab>, query: String): List<Kitab> {
-//        return if (query.isBlank()) {
-//            kitabList
-//        } else {
-//            kitabList.filter {
-//                it.title.contains(query, ignoreCase = true) ||
-//                        it.author.contains(query, ignoreCase = true)
-//            }
-//        }
-//    }
 }

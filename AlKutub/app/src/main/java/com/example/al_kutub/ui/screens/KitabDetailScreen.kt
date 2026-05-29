@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +38,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -93,6 +95,7 @@ fun KitabDetailScreen(
     onBack: () -> Unit,
     onNavigateToPdf: (Int, String) -> Unit,
     onNavigateToKitabDetail: (Int) -> Unit = {},
+    onNavigateToDiscussion: (Int, String) -> Unit = { _, _ -> },
     viewModel: KitabDetailViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -130,7 +133,8 @@ fun KitabDetailScreen(
 
     Scaffold(
         containerColor = DetailBackground,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { paddingValues ->
         Box(
             modifier = Modifier
@@ -183,7 +187,8 @@ fun KitabDetailScreen(
                             }
                             context.startActivity(Intent.createChooser(sendIntent, "Bagikan Kitab via"))
                         },
-                        onRelatedKitabClick = onNavigateToKitabDetail
+                        onRelatedKitabClick = onNavigateToKitabDetail,
+                        onNavigateToDiscussion = onNavigateToDiscussion
                     )
                 }
 
@@ -216,7 +221,8 @@ private fun KitabDetailContent(
     onSubmitComment: () -> Unit,
     onDeleteComment: (Int) -> Unit,
     onShare: () -> Unit,
-    onRelatedKitabClick: (Int) -> Unit
+    onRelatedKitabClick: (Int) -> Unit,
+    onNavigateToDiscussion: (Int, String) -> Unit
 ) {
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
     val detailRows = remember(kitab, isDownloaded) {
@@ -342,6 +348,14 @@ private fun KitabDetailContent(
         }
 
         item {
+            DiscussionSection(
+                onNavigateToDiscussion = {
+                    onNavigateToDiscussion(kitab.idKitab, kitab.judul)
+                }
+            )
+        }
+
+        item {
             RatingReviewSection(
                 averageRating = averageRating,
                 ratingsCount = ratingsCount,
@@ -392,7 +406,13 @@ private fun DetailHeroHeader(
             model = ApiConfig.getCoverUrl(kitab.cover),
             contentDescription = kitab.judul,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            onState = { state ->
+                if (state is coil.compose.AsyncImagePainter.State.Error) {
+                    android.util.Log.e("KitabDetailScreen", "❌ Header Image Error: ${state.result.throwable.message}")
+                    android.util.Log.e("KitabDetailScreen", "🔗 Failed URL: ${ApiConfig.getCoverUrl(kitab.cover)}")
+                }
+            }
         )
         Box(
             modifier = Modifier
@@ -507,7 +527,12 @@ private fun HeroCoverCard(
                 model = ApiConfig.getCoverUrl(kitab.cover),
                 contentDescription = kitab.judul,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                onState = { state ->
+                    if (state is coil.compose.AsyncImagePainter.State.Error) {
+                        android.util.Log.e("KitabDetailScreen", "❌ Hero Card Image Error: ${state.result.throwable.message}")
+                    }
+                }
             )
         }
     }
@@ -629,21 +654,29 @@ private fun ActionButtonsRow(
             )
         }
 
-        Surface(
+        OutlinedButton(
+            onClick = onBookmarkToggle,
             modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .clickable(onClick = onBookmarkToggle),
-            color = if (isBookmarked) Color(0xFFE8F5E9) else Color.White,
+                .weight(0.7f)
+                .height(52.dp),
+            shape = RoundedCornerShape(18.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = if (isBookmarked) Color(0xFFE8F5E9) else Color.White,
+                contentColor = if (isBookmarked) DetailGreen else DetailMuted
+            ),
             border = BorderStroke(1.5.dp, if (isBookmarked) DetailGreen else DetailBorder)
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                    contentDescription = null,
-                    tint = if (isBookmarked) DetailGreen else DetailMuted
-                )
-            }
+            Icon(
+                imageVector = if (isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "Bookmark",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
@@ -967,12 +1000,21 @@ private fun ReviewCommentCard(
                     .background(avatarColor.copy(alpha = 0.15f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = comment.username.ifBlank { "U" }.first().uppercase(),
-                    color = avatarColor,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                if (!comment.profilePicture.isNullOrBlank()) {
+                    AsyncImage(
+                        model = comment.profilePicture,
+                        contentDescription = "Foto Profil",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Text(
+                        text = comment.username.ifBlank { "U" }.first().uppercase(),
+                        color = avatarColor,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
             }
 
             Column(modifier = Modifier.weight(1f)) {
@@ -1054,7 +1096,12 @@ private fun RelatedBookCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(168.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(12.dp)),
+            onState = { state ->
+                if (state is coil.compose.AsyncImagePainter.State.Error) {
+                    android.util.Log.e("KitabDetailScreen", "❌ Related Image Error: ${state.result.throwable.message}")
+                }
+            }
         )
         Text(
             text = kitab.judul,
@@ -1151,5 +1198,63 @@ private fun formatViews(count: Int): String {
         count >= 1_000_000 -> String.format(Locale.US, "%.1fM", count / 1_000_000.0)
         count >= 1_000 -> String.format(Locale.US, "%.1fK", count / 1_000.0)
         else -> count.toString()
+    }
+}
+
+@Composable
+private fun DiscussionSection(
+    onNavigateToDiscussion: () -> Unit
+) {
+    SectionCard(
+        title = "Halaqah Diskusi",
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFE3F2FD)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ChatBubbleOutline,
+                    contentDescription = null,
+                    tint = Color(0xFF1565C0),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 16.dp)
+            ) {
+                Text(
+                    text = "Bahas kitab ini bersama pembaca lain",
+                    fontSize = 13.sp,
+                    color = DetailPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "Tanya jawab & diskusi mendalam",
+                    fontSize = 11.sp,
+                    color = DetailMuted
+                )
+            }
+            
+            Button(
+                onClick = onNavigateToDiscussion,
+                colors = ButtonDefaults.buttonColors(containerColor = DetailGreen.copy(alpha = 0.1f)),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                modifier = Modifier.height(36.dp),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text("Buka", color = DetailGreen, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            }
+        }
     }
 }

@@ -276,7 +276,7 @@ startxref
                 'title' => 'Kitab Baru Tersedia!',
                 'message' => "Kitab '{$kitab->judul}' oleh {$kitab->penulis} telah dipublikasikan. Yuk baca sekarang!",
                 'type' => 'new_kitab',
-                'action_url' => "/kitab/{$kitab->id_kitab}",
+                'action_url' => "/kitab/view/{$kitab->id_kitab}",
                 'data' => json_encode([
                     'kitab_id' => $kitab->id_kitab,
                     'judul' => $kitab->judul,

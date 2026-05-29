@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Support\Str;
 
 class CategoryKatalog extends Model
 {
@@ -60,5 +61,60 @@ class CategoryKatalog extends Model
             // Table mungkin belum ada
         }
         return ['aqidah', 'tauhid', 'fiqih', 'hadis', 'tafsir', 'tasawuf', 'sirah', 'bahasa-arab'];
+    }
+
+    /**
+     * Slug kategori untuk filter katalog/API: urutan admin + slug yang memang dipakai kitab.
+     */
+    public static function getKatalogFilterSlugs(): array
+    {
+        $ordered = [];
+        try {
+            $ordered = static::where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->pluck('slug')
+                ->toArray();
+        } catch (\Exception $e) {
+            $ordered = [];
+        }
+
+        $fromKitab = [];
+        try {
+            $fromKitab = Kitab::query()
+                ->whereNotNull('kategori')
+                ->where('kategori', '!=', '')
+                ->distinct()
+                ->orderBy('kategori')
+                ->pluck('kategori')
+                ->toArray();
+        } catch (\Exception $e) {
+            $fromKitab = [];
+        }
+
+        $merged = collect($ordered)->merge($fromKitab)->unique()->values();
+        if ($merged->isEmpty()) {
+            return static::getActiveSlugs();
+        }
+
+        return $merged->all();
+    }
+
+    /**
+     * Label tampilan per slug (nama admin bila ada).
+     *
+     * @param  array<int, string>  $slugs
+     * @return array<string, string>
+     */
+    public static function getLabelsForSlugs(array $slugs): array
+    {
+        $map = static::getActiveForSelect();
+        $out = [];
+        foreach ($slugs as $slug) {
+            $slug = (string) $slug;
+            $out[$slug] = $map[$slug] ?? Str::title(str_replace('-', ' ', $slug));
+        }
+
+        return $out;
     }
 }

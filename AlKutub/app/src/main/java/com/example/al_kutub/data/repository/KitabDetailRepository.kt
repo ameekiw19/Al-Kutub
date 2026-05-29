@@ -217,8 +217,9 @@ class KitabDetailRepository @Inject constructor(
     suspend fun checkBookmark(idKitab: Int, token: String): Result<com.example.al_kutub.model.BookmarkCheckResponse> {
         return try {
             val response = apiService.checkBookmark(idKitab, "Bearer $token")
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                Result.success(body)
             } else {
                 Result.failure(Exception("Failed to check bookmark: ${response.message()}"))
             }
@@ -444,8 +445,9 @@ class KitabDetailRepository @Inject constructor(
     suspend fun rateKitab(idKitab: Int, rating: Int, token: String): Result<RateKitabResponse> {
         return try {
             val response = apiService.rateKitab(idKitab, rating, "Bearer $token")
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                Result.success(body)
             } else {
                 val errorMsg = response.errorBody()?.string() ?: response.message()
                 Result.failure(Exception(errorMsg))
@@ -462,8 +464,9 @@ class KitabDetailRepository @Inject constructor(
     suspend fun getMyRating(idKitab: Int, token: String): Result<MyRatingResponse> {
         return try {
             val response = apiService.getMyRating(idKitab, "Bearer $token")
-            if (response.isSuccessful && response.body() != null) {
-                Result.success(response.body()!!)
+            val body = response.body()
+            if (response.isSuccessful && body != null) {
+                Result.success(body)
             } else {
                 val errorMsg = response.errorBody()?.string() ?: response.message()
                 Result.failure(Exception(errorMsg))

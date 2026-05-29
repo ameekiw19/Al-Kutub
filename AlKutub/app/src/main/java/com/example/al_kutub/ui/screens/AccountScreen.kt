@@ -3,19 +3,20 @@ package com.example.al_kutub.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,11 +28,11 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.DarkMode
+
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.LightMode
+
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Mail
 import androidx.compose.material.icons.filled.Person
@@ -49,8 +50,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+
+
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,7 +60,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,11 +79,8 @@ import coil.compose.AsyncImage
 import com.example.al_kutub.api.ApiConfig
 import com.example.al_kutub.model.AccountData
 import com.example.al_kutub.model.AccountHistoryItem
-import com.example.al_kutub.model.ThemeMode
 import com.example.al_kutub.ui.viewmodel.AccountUiState
 import com.example.al_kutub.ui.viewmodel.AccountViewModel
-import com.example.al_kutub.utils.ThemeManager
-import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -99,29 +97,28 @@ private val AccountDanger = Color(0xFFE53935)
 @Composable
 fun AccountScreen(
     viewModel: AccountViewModel = hiltViewModel(),
-    themeManager: ThemeManager,
     onNavigateToLogin: () -> Unit = {},
     onNavigateToRegister: () -> Unit = {},
     onNavigateToEditProfile: () -> Unit = {},
     onNavigateToBookmarks: () -> Unit = {},
     onNavigateToHistory: () -> Unit = {},
-    onNavigateToKitabDetail: (Int) -> Unit = {}
+    onNavigateToKitabDetail: (Int) -> Unit = {},
+    onNavigateToReadingGoals: () -> Unit = {},
+    onNavigateToReadingStatistics: () -> Unit = {}
 ) {
     val accountState by viewModel.accountState.collectAsState()
     val logoutState by viewModel.logoutState.collectAsState()
     var showLogoutDialog by remember { mutableStateOf(false) }
 
-    val themeMode by themeManager.themeMode.collectAsState(initial = ThemeMode.LIGHT)
-    val isSystemDark = isSystemInDarkTheme()
-    val isDarkMode = when (themeMode) {
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-        ThemeMode.AUTO -> isSystemDark
-    }
-    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) {
-        viewModel.loadAccount()
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.addObserver(androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                viewModel.loadAccount()
+            }
+        })
     }
 
     LaunchedEffect(logoutState) {
@@ -131,7 +128,10 @@ fun AccountScreen(
         }
     }
 
-    Scaffold(containerColor = AccountBackground) { paddingValues ->
+    Scaffold(
+        containerColor = AccountBackground,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { paddingValues ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -147,13 +147,13 @@ fun AccountScreen(
                 is AccountUiState.Success -> {
                     AccountContent(
                         data = state.data,
-                        isDarkMode = isDarkMode,
-                        onDarkModeToggle = { scope.launch { themeManager.toggleTheme() } },
                         onLogoutClick = { showLogoutDialog = true },
                         onNavigateToEditProfile = onNavigateToEditProfile,
                         onNavigateToBookmarks = onNavigateToBookmarks,
                         onNavigateToHistory = onNavigateToHistory,
-                        onNavigateToLatestBook = onNavigateToKitabDetail
+                        onNavigateToLatestBook = onNavigateToKitabDetail,
+                        onNavigateToReadingGoals = onNavigateToReadingGoals,
+                        onNavigateToReadingStatistics = onNavigateToReadingStatistics
                     )
                 }
 
@@ -259,13 +259,13 @@ private fun GuestAccountView(
 @Composable
 private fun AccountContent(
     data: AccountData,
-    isDarkMode: Boolean,
-    onDarkModeToggle: () -> Unit,
     onLogoutClick: () -> Unit,
     onNavigateToEditProfile: () -> Unit,
     onNavigateToBookmarks: () -> Unit,
     onNavigateToHistory: () -> Unit,
-    onNavigateToLatestBook: (Int) -> Unit
+    onNavigateToLatestBook: (Int) -> Unit,
+    onNavigateToReadingGoals: () -> Unit,
+    onNavigateToReadingStatistics: () -> Unit
 ) {
     val latestActivity = remember(data.aktivitasTerbaru) { data.aktivitasTerbaru.firstOrNull() }
 
@@ -327,26 +327,30 @@ private fun AccountContent(
             )
 
             AccountMenuSection(
-                title = "Pengaturan",
+                title = "Pencapaian",
                 items = listOf(
                     AccountMenuItem(
-                        icon = if (isDarkMode) Icons.Default.DarkMode else Icons.Default.LightMode,
-                        label = "Mode Gelap",
-                        badge = if (isDarkMode) "Aktif" else "Nonaktif",
-                        iconTint = Color(0xFF7B1FA2),
-                        iconBackground = Color(0xFFF3E5F5),
-                        onClick = onDarkModeToggle,
-                        trailingContent = {
-                            Switch(
-                                checked = isDarkMode,
-                                onCheckedChange = { onDarkModeToggle() },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = AccountHeaderStart
-                                )
-                            )
-                        }
+                        icon = Icons.Default.CalendarToday,
+                        label = "Reading Goals",
+                        badge = "",
+                        iconTint = Color(0xFF00695C),
+                        iconBackground = Color(0xFFE0F2F1),
+                        onClick = onNavigateToReadingGoals
                     ),
+                    AccountMenuItem(
+                        icon = Icons.Default.QuestionAnswer,
+                        label = "Reading Statistics",
+                        badge = "",
+                        iconTint = Color(0xFF1565C0),
+                        iconBackground = Color(0xFFE3F2FD),
+                        onClick = onNavigateToReadingStatistics
+                    )
+                )
+            )
+
+            AccountMenuSection(
+                title = "Pengaturan",
+                items = listOf(
                     AccountMenuItem(
                         icon = Icons.Default.Edit,
                         label = "Edit Profil",
@@ -403,7 +407,8 @@ private fun AccountHeader(
             .background(
                 Brush.linearGradient(colors = listOf(AccountHeaderStart, AccountHeaderEnd))
             )
-            .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 42.dp)
+            .statusBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 42.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -415,19 +420,40 @@ private fun AccountHeader(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val pic = data.profile.profilePicture
                 Box(
                     modifier = Modifier
                         .size(82.dp)
                         .clip(RoundedCornerShape(24.dp))
-                        .background(Brush.linearGradient(colors = listOf(AccountGold, Color(0xFFA67C20)))),
+                        .background(
+                            if (pic.isNullOrBlank()) {
+                                Brush.linearGradient(colors = listOf(AccountGold, Color(0xFFA67C20)))
+                            } else {
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        AccountHeaderStart.copy(alpha = 0.35f),
+                                        AccountHeaderEnd.copy(alpha = 0.35f)
+                                    )
+                                )
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = data.profile.username.firstOrNull()?.uppercase() ?: "U",
-                        color = Color.White,
-                        fontSize = 32.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    if (!pic.isNullOrBlank()) {
+                        AsyncImage(
+                            model = pic,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            text = data.profile.username.firstOrNull()?.uppercase() ?: "U",
+                            color = Color.White,
+                            fontSize = 32.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -511,7 +537,10 @@ private fun AccountStatsCard(data: AccountData) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 10.dp,
+            pressedElevation = 6.dp
+        )
     ) {
         Row(
             modifier = Modifier
@@ -562,7 +591,8 @@ private fun LatestReadingCard(
             .fillMaxWidth()
             .padding(top = 16.dp),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
         Column(
             modifier = Modifier
@@ -673,7 +703,8 @@ private fun AccountMenuSection(
                 .fillMaxWidth()
                 .padding(top = 8.dp),
             shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White)
+            colors = CardDefaults.cardColors(containerColor = Color.White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
         ) {
             Column(
                 modifier = Modifier
